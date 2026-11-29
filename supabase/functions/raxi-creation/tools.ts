@@ -4,6 +4,8 @@
 
 export const CAP_MILLS = 10_000; // $10 USD per month; must equal sheet-creator's CAP_MILLS (pinned by a test)
 export const NOT_FOUND = 'No encontré esa foto.';
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // larger takes are reduced by the real deps (Tarea 4) before reaching here
+const IMAGE_MIME = /^image\/(png|jpeg|webp)$/;
 const GENERIC = 'No se pudo completar la consulta. Inténtalo de nuevo.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -12,6 +14,8 @@ export interface TakeRow {
   costMills: number; createdAt: string; objectPath: string | null;
 }
 export interface McpDeps {
+  /** The caller's workspace id: every downloaded path must live under `${workspaceId}/`. */
+  workspaceId: string;
   /** Characters of the caller's workspace, with their latest LOCKED identity version (null if none). */
   characters(): Promise<{ characterId: string; lockedVersion: number | null }[]>;
   /** null when the character does not exist or is not the caller's. */
@@ -29,9 +33,14 @@ export interface McpDeps {
 export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 export interface ToolResult { content: Content[]; isError?: true }
 
-const ok = (...content: Content[]): ToolResult => ({ content });
+const ok = (...content: Content[]): ToolResult => ({ content: content.map((c) => (c.type === 'text' ? { type: 'text', text: redact(c.text) } : c)) });
 const fail = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true });
 const usd = (mills: number) => `$${(mills / 1000).toFixed(3)}`;
+/** Stored text is echoed to Claude: strip anything that looks like a URL or a JWT so no link or token can leak. */
+const redact = (s: string) => s.replace(/https?:\/\/\S+/gi, '[enlace omitido]').replace(/eyJ[\w-]*\.[\w-]*\.?[\w-]*/g, '[enlace omitido]');
+/** Client values that reach the audit log: strings are truncated, anything else is dropped. */
+const clip = (v: unknown) => (typeof v === 'string' ? v.slice(0, 64) : null);
+class ToolError extends Error {}
 
 function base64(bytes: Uint8Array): string {
   let binary = '';
@@ -41,48 +50,59 @@ function base64(bytes: Uint8Array): string {
 
 export function createTools(deps: McpDeps) {
   /** Audits, then answers. Any thrown error (deps or audit) becomes a generic error with no details. */
-  const run = async (action: string, body: () => Promise<{ result: ToolResult; details: Record<string, unknown> }>): Promise<ToolResult> => {
+  const run = async (action: string, base: Record<string, unknown>, body: () => Promise<{ result: ToolResult; details: Record<string, unknown> }>): Promise<ToolResult> => {
+    let outcome: { result: ToolResult; details: Record<string, unknown> };
     try {
-      const { result, details } = await body();
-      await deps.audit(action, details);
-      return result;
+      outcome = await body();
+    } catch (e) {
+      outcome = { result: fail(e instanceof ToolError ? e.message : GENERIC), details: { ...base, resultado: 'error' } };
+    }
+    try {
+      await deps.audit(action, outcome.details);
     } catch {
       return fail(GENERIC);
     }
+    return outcome.result;
   };
 
   return {
-    personajes: () => run('MCP_PERSONAJES', async () => {
+    personajes: () => run('MCP_PERSONAJES', {}, async () => {
       const list = await deps.characters();
       const lines = list.map((c) => `- ${c.characterId}: ${c.lockedVersion === null ? 'sin identidad bloqueada' : `identidad v${c.lockedVersion}`}`);
       return { result: ok({ type: 'text', text: lines.length ? lines.join('\n') : 'No hay personajes en el workspace.' }), details: { resultado: 'ok', devueltos: list.length } };
     }),
 
-    identidad: ({ personaje }: { personaje: string }) => run('MCP_IDENTIDAD', async () => {
+    identidad: ({ personaje }: { personaje: string }) => run('MCP_IDENTIDAD', { personaje: clip(personaje) }, async () => {
+      const details = (resultado: string) => ({ personaje: clip(personaje), resultado });
+      if (typeof personaje !== 'string' || !personaje) return { result: fail('No encontré ese personaje.'), details: details('invalido') };
       const found = await deps.identity(personaje);
-      if (!found) return { result: fail('No encontré ese personaje.'), details: { personaje, resultado: 'no_encontrado' } };
-      const version = found.version === null ? 'sin identidad bloqueada' : `v${found.version}`;
-      return { result: ok({ type: 'text', text: `${found.characterId} (${version})\n\n${found.fixedPrompt}` }), details: { personaje, resultado: 'ok' } };
+      if (!found) return { result: fail('No encontré ese personaje.'), details: details('no_encontrado') };
+      if (found.version === null) return { result: fail(`${redact(found.characterId)}: sin identidad bloqueada.`), details: details('sin_bloquear') };
+      return { result: ok({ type: 'text', text: `${found.characterId} (v${found.version})\n\n${found.fixedPrompt}` }), details: details('ok') };
     }),
 
-    fotos: ({ personaje, limite }: { personaje?: string; limite?: number }) => run('MCP_FOTOS', async () => {
+    fotos: ({ personaje, limite }: { personaje?: string; limite?: number }) => run('MCP_FOTOS', { limite: Number.isInteger(limite) ? limite : null, personaje: clip(personaje) }, async () => {
       const limit = limite ?? 10;
-      if (!Number.isInteger(limit) || limit < 1 || limit > 20) return { result: fail('El límite debe ser un entero entre 1 y 20.'), details: { limite: limite ?? null, personaje: personaje ?? null, resultado: 'invalido' } };
+      if (!Number.isInteger(limit) || limit < 1 || limit > 20) return { result: fail('El límite debe ser un entero entre 1 y 20.'), details: { limite: Number.isInteger(limit) ? limit : null, personaje: clip(personaje), resultado: 'invalido' } };
+      if (personaje !== undefined && (typeof personaje !== 'string' || !personaje)) return { result: fail('No encontré ese personaje.'), details: { limite: limit, personaje: null, resultado: 'invalido' } };
       const rows = (await deps.takes(personaje ? { limit, characterId: personaje } : { limit })).filter((t) => t.level === 'PUBLIC');
       const lines = rows.map((t) => `- ${t.id} · ${t.characterId} · ${t.channel} · ${t.status} · ${usd(t.costMills)} · ${t.createdAt}`);
-      return { result: ok({ type: 'text', text: lines.length ? lines.join('\n') : 'No hay fotos públicas.' }), details: { limite: limit, personaje: personaje ?? null, resultado: 'ok', devueltas: rows.length } };
+      return { result: ok({ type: 'text', text: lines.length ? lines.join('\n') : 'No hay fotos públicas.' }), details: { limite: limit, personaje: clip(personaje), resultado: 'ok', devueltas: rows.length } };
     }),
 
-    ver_foto: ({ id }: { id: string }) => run('MCP_VER_FOTO', async () => {
-      const notFound = { result: fail(NOT_FOUND), details: { id, resultado: 'no_encontrada' } };
-      if (typeof id !== 'string' || !UUID.test(id)) return notFound;
+    ver_foto: ({ id }: { id: string }) => run('MCP_VER_FOTO', { id: typeof id === 'string' && UUID.test(id) ? id : null }, async () => {
+      const valid = typeof id === 'string' && UUID.test(id);
+      const notFound = { result: fail(NOT_FOUND), details: { id: valid ? id : null, resultado: 'no_encontrada' } };
+      if (!valid) return notFound;
       const row = await deps.take(id);
-      if (!row || row.level !== 'PUBLIC' || !row.objectPath) return notFound;
+      if (!row || row.level !== 'PUBLIC' || !row.objectPath || !row.objectPath.startsWith(`${deps.workspaceId}/`)) return notFound;
       const file = await deps.download(row.objectPath);
+      if (!IMAGE_MIME.test(file.mimeType)) throw new ToolError('Esa foto no tiene un formato de imagen compatible.');
+      if (file.bytes.length > MAX_IMAGE_BYTES) throw new ToolError('La foto es demasiado grande para mostrarla aquí.');
       return { result: ok({ type: 'image', data: base64(file.bytes), mimeType: file.mimeType }), details: { id, resultado: 'ok' } };
     }),
 
-    presupuesto: () => run('MCP_PRESUPUESTO', async () => {
+    presupuesto: () => run('MCP_PRESUPUESTO', {}, async () => {
       const spent = await deps.monthSpendMills();
       return { result: ok({ type: 'text', text: `Gastado este mes: ${usd(spent)} de ${usd(CAP_MILLS)}.` }), details: { resultado: 'ok' } };
     }),

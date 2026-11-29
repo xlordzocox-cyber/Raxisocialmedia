@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTools, CAP_MILLS as MCP_CAP, NOT_FOUND, type McpDeps, type TakeRow, type ToolResult } from '../../../supabase/functions/raxi-creation/tools';
+import { createTools, CAP_MILLS as MCP_CAP, MAX_IMAGE_BYTES, NOT_FOUND, type McpDeps, type TakeRow, type ToolResult } from '../../../supabase/functions/raxi-creation/tools';
 import { CAP_MILLS as SHEET_CAP } from '../../../supabase/functions/sheet-creator/sheetPlan';
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -15,6 +15,7 @@ function setup(over: Partial<McpDeps> = {}) {
   const downloads: string[] = [];
   const takeCalls: { limit: number; characterId?: string }[] = [];
   const deps: McpDeps = {
+    workspaceId: 'ws',
     async characters() { return [{ characterId: 'vesper-corvus', lockedVersion: 4 }, { characterId: 'raxi-vox', lockedVersion: null }]; },
     async identity(id) { return id === 'vesper-corvus' ? { characterId: id, version: 4, fixedPrompt: 'Mujer de cabello negro largo.' } : null; },
     async takes(opts) { takeCalls.push(opts); return TAKES.filter((t) => !opts.characterId || t.characterId === opts.characterId).slice(0, opts.limit); },
@@ -123,4 +124,57 @@ test('mcp outputs never contain keys, tokens or signed Storage URLs', async () =
   const { tools } = setup({ async identity(id) { return { characterId: id, version: 4, fixedPrompt: 'ok' }; } });
   const all = [await tools.personajes(), await tools.identidad({ personaje: 'vesper-corvus' }), await tools.fotos({}), await tools.ver_foto({ id: UUID(1) }), await tools.presupuesto()];
   for (const r of all) assert.doesNotMatch(text(r), /https?:\/\/|token=|eyJ|service_role|ws\/recreate/i);
+});
+
+test('mcp ver_foto: a take whose stored path is outside the caller workspace is not found and never downloaded', async () => {
+  const foreign = setup({ async take() { return take(7, 'PUBLIC', { objectPath: 'otro-ws/recreate/7.png' }); } });
+  assert.equal(text(await foreign.tools.ver_foto({ id: UUID(7) })), NOT_FOUND);
+  assert.deepEqual(foreign.downloads, []);
+});
+
+test('mcp ver_foto: rejects non-image mime types and images over the size cap', async () => {
+  const pdf = setup({ async download() { return { bytes: new Uint8Array([1]), mimeType: 'application/pdf' }; } });
+  assert.equal((await pdf.tools.ver_foto({ id: UUID(1) })).isError, true);
+  const big = setup({ async download() { return { bytes: new Uint8Array(MAX_IMAGE_BYTES + 1), mimeType: 'image/png' }; } });
+  const r = await big.tools.ver_foto({ id: UUID(1) });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /demasiado grande/);
+});
+
+test('mcp ver_foto: base64 of a large image matches Buffer', async () => {
+  const bytes = new Uint8Array(1_500_000).map((_, i) => (i * 31) % 256);
+  const { tools } = setup({ async download() { return { bytes, mimeType: 'image/jpeg' }; } });
+  const image = (await tools.ver_foto({ id: UUID(1) })).content.find((c) => c.type === 'image') as { data: string };
+  assert.equal(image.data, Buffer.from(bytes).toString('base64'));
+});
+
+test('mcp audit: failing calls are audited as error, and client values are bounded and never raw secrets', async () => {
+  const { tools, audits } = setup({ async take() { throw new Error('db down'); } });
+  const r = await tools.ver_foto({ id: UUID(1) });
+  assert.equal(r.isError, true);
+  assert.doesNotMatch(text(r), /db down/);
+  assert.deepEqual(audits.at(-1), { action: 'MCP_VER_FOTO', details: { id: UUID(1), resultado: 'error' } });
+  await tools.ver_foto({ id: 'eyJhbGciOiJIUzI1NiJ9.' + 'x'.repeat(5000) });
+  assert.deepEqual(audits.at(-1)!.details, { id: null, resultado: 'no_encontrada' });
+  await tools.identidad({ personaje: 'p'.repeat(500) });
+  assert.equal((audits.at(-1)!.details.personaje as string).length, 64);
+  await tools.fotos({ limite: { x: 1 } as never });
+  assert.deepEqual(audits.at(-1)!.details, { limite: null, personaje: null, resultado: 'invalido' });
+  assert.equal((await tools.identidad({ personaje: 42 as never })).isError, true);
+});
+
+test('mcp identidad: a character with no locked version does not hand out its draft prompt', async () => {
+  const { tools } = setup({ async identity(id) { return { characterId: id, version: null, fixedPrompt: 'borrador' }; } });
+  const r = await tools.identidad({ personaje: 'raxi-vox' });
+  assert.equal(r.isError, true);
+  assert.doesNotMatch(text(r), /borrador/);
+  assert.match(text(r), /sin identidad bloqueada/);
+});
+
+test('mcp outputs redact URLs and JWT-like tokens that could hide inside stored text', async () => {
+  const { tools } = setup({ async identity(id) { return { characterId: id, version: 4, fixedPrompt: 'Ver https://x.supabase.co/storage/v1/object/sign/a?token=eyJabc.def.ghi y fin.' }; } });
+  const t = text(await tools.identidad({ personaje: 'vesper-corvus' }));
+  assert.doesNotMatch(t, /https?:\/\/|eyJ/);
+  assert.match(t, /\[enlace omitido\]/);
+  assert.match(t, /y fin\./);
 });
