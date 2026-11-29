@@ -20,11 +20,18 @@ async function loadMediaPipe(): Promise<FaceApi> {
 type Detection = ReturnType<FaceApi['detect']>['detections'][number];
 
 export function createFaceDetector(load: () => Promise<FaceApi> = loadMediaPipe): DetectFace {
-  // El detector se crea una sola vez; si la carga falla se recuerda el fallo y no se reintenta.
+  // El detector se crea una sola vez y las llamadas simultáneas comparten la carga;
+  // si la carga falla se olvida la promesa para que una llamada posterior reintente.
   let pending: Promise<FaceApi | null> | null = null;
   return async img => {
     try {
-      pending ??= load().catch(() => null);
+      if (!pending) {
+        const attempt: Promise<FaceApi | null> = load().catch(() => {
+          if (pending === attempt) pending = null;
+          return null;
+        });
+        pending = attempt;
+      }
       const api = await pending;
       if (!api) return null;
       let best: { d: Detection; score: number } | null = null;
