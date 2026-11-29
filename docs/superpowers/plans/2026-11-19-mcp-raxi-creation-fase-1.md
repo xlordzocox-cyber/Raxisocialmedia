@@ -167,9 +167,16 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - **Sin revisar a ojo en el navegador:** hace falta iniciar sesión. Se ve en la Tarea 7, en el preview.
 
 ### Tarea 7 — Despliegue en staging (requiere autorización de Luis)
-- [ ] Desplegar `raxi-creation` con **todos** sus archivos y verificar con `get_edge_function` contra el repo, igual que con `sheet-creator`.
+- [x] Desplegar `raxi-creation` con **todos** sus archivos y verificar con `get_edge_function` contra el repo, igual que con `sheet-creator`.
+  - **Resultado (2026-11-29, con autorización de Luis):**
+    - **v2:** no arrancaba (500 en todo). El log decía `unsupported arch/platform: Not supported` en `imagescript/1.3.1/codecs/node`: la versión npm carga códecs nativos de Node. Luis eligió usar la versión de Deno y cargarla en diferido.
+    - **v3 (`460c136`), ACTIVE:** usa `https://deno.land/x/imagescript@1.3.0/mod.ts` (WASM), importado solo al llamar a `ver_foto`. Los 5 archivos desplegados coinciden con el repo.
+    - `POST` sin token → 401 con `WWW-Authenticate`; token falso → 401; `oauth-protected-resource` → 200.
+    - Falta comprobar que ImageScript de Deno funciona al llamar a `ver_foto` (Tarea 8).
 - [ ] Publicar la página de consentimiento en el preview de Vercel (`raxi-hq-staging`) y confirmar que el Site URL apunta a ese origen (Tarea 0).
-- [ ] Commit y push de la rama.
+  - **Push hecho:** `feat/v11-mcp` → `460c136`. El preview `raxi-hq-staging-ddu1ydzd1-…` quedó READY (alias fijo de la rama: `raxi-hq-staging-git-feat-v11-mcp-xlordzocox-cybers-projects.vercel.app`).
+  - **Problema encontrado:** el Site URL de Auth (`https://raxi-hq-staging.vercel.app`, que puse en la Tarea 0) no es un dominio de este proyecto de Vercel y responde 404. El proyecto no tiene ninguna versión de producción. El servidor OAuth manda a `<Site URL>/oauth/consent`, así que la Tarea 8 fallaría. Hay que corregir el Site URL; lo decide Luis.
+- [x] Commit y push de la rama.
 
 ### Tarea 8 — Conexión y prueba real (Luis + Claude)
 - [ ] Luis añade el conector desde claude.ai en la web: Configuración → Conectores → Añadir personalizado, con la URL `https://zvhxjindgyvtasstfjut.supabase.co/functions/v1/raxi-creation`.
