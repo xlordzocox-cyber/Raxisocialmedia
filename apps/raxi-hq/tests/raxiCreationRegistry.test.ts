@@ -58,7 +58,8 @@ test('mcp index: wiring keeps the security decisions (source check)', () => {
   const src = readFileSync(join(process.cwd(), '../../supabase/functions/raxi-creation/index.ts'), 'utf8');
   assert.match(src, /pipeline\(\[withOAuthProtectedResource\(\), withSupabase\(\{ auth: 'user' \}\)\]/);
   assert.match(src, /npm:zod@4\.3\.6/);
-  assert.match(src, /npm:imagescript@1\.3\.1/);
+  assert.doesNotMatch(src, /^import[^\n]*imagescript/m, 'ImageScript is never imported at boot (the npm build needs native binaries Edge lacks)');
+  assert.match(src, /import\('https:\/\/deno\.land\/x\/imagescript@1\.3\.0\/mod\.ts'\)/, 'the Deno (WASM) build, loaded lazily');
   assert.match(src, /registerAll\(/);
   assert.match(src, /SERVER_INSTRUCTIONS/);
   assert.match(src, /\.eq\('owner_user_id', /, 'workspace is resolved for the verified user');

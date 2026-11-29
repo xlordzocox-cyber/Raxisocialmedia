@@ -112,7 +112,7 @@ test('mcp deps: month spend uses the verified user as actor; audit inserts AGENT
 });
 
 // ---------------- Image reduction (ImageScript 1.3.1, the same library the Edge Function imports) ----------------
-const reduce = createReducer(imagescript);
+const reduce = createReducer(async () => imagescript);
 
 test('mcp image: a small PNG is still re-encoded as JPEG and keeps its size', async () => {
   const img = new imagescript.Image(300, 200); img.fill(0x336699ff);
@@ -192,4 +192,18 @@ test('mcp RLS: as the owner, the PUBLIC recreation-takes query returns only own 
   assert.equal(byId.rows.length, 0, 'a foreign take is invisible even by id');
   const nsfwById = await db.query(`select t.id from public.raxi_sheet_takes t join public.raxi_recreations r on r.id = t.recreation_id where t.id = '40000000-0000-4000-8000-000000000002' and r.level = 'PUBLIC'`);
   assert.equal(nsfwById.rows.length, 0, 'the by-id query (with the PUBLIC filter deps.take applies) never returns an NSFW take');
+});
+
+test('mcp image: the library loads only on the first reduction, once, and a failed load is retried next time', async () => {
+  let loads = 0;
+  let fail = true;
+  const lazy = createReducer(async () => { loads += 1; if (fail) throw new Error('wasm'); return imagescript; });
+  assert.equal(loads, 0, 'nothing is loaded at boot');
+  const img = new imagescript.Image(10, 10); img.fill(0xffffffff);
+  const png = await img.encode();
+  await assert.rejects(lazy(png));
+  fail = false;
+  assert.equal((await lazy(png)).mimeType, 'image/jpeg');
+  await lazy(png);
+  assert.equal(loads, 2, 'one failed load, then one successful load reused');
 });

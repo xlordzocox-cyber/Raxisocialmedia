@@ -8,7 +8,6 @@ import { pipeline } from 'npm:@supabase/middleware@1';
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@1';
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { z } from 'npm:zod@4.3.6';
-import imagescript from 'npm:imagescript@1.3.1';
 import { createTools } from './tools.ts';
 import { makeMcpDeps, type QueryClient } from './deps.ts';
 import { createReducer, type ImageLib } from './image.ts';
@@ -17,7 +16,8 @@ import { lazyTools, registerAll, SERVER_INSTRUCTIONS, toolDefinitions } from './
 // Service credential exists only in the managed Edge runtime; it is never returned or logged. It is used only for
 // the RLS-confirmed download, the month-spend RPC and the audit insert (see deps.ts).
 const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
-const reduce = createReducer(imagescript as unknown as ImageLib);
+// ImageScript's Deno (WASM) build, imported only when ver_foto first needs it: if it fails, only ver_foto fails.
+const reduce = createReducer(async () => (await import('https://deno.land/x/imagescript@1.3.0/mod.ts')) as unknown as ImageLib);
 Deno.serve(
   pipeline([withOAuthProtectedResource(), withSupabase({ auth: 'user' })], async (req: Request, { supabase }) => {
     const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1] ?? '';

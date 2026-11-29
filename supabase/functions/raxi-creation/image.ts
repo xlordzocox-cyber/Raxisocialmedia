@@ -1,5 +1,7 @@
-// raxi-creation — image reduction for ver_foto. The library is injected (index.ts passes npm:imagescript@1.3.1,
-// the tests pass the same version from node_modules), so this file has no Deno or npm imports.
+// raxi-creation — image reduction for ver_foto. The library is injected and loaded lazily: index.ts passes the
+// Deno (WASM) build https://deno.land/x/imagescript@1.3.0 — the npm build loads native Node codecs that the Edge
+// runtime rejects ("unsupported arch/platform", staging 2026-11-29). The tests pass npm imagescript@1.3.1 in Node.
+// This file has no Deno or npm imports.
 // Every take is re-encoded: the output is ALWAYS a JPEG of at most 1024 px on the long side (plan, Tarea 4).
 // ImageScript sniffs the format itself, so Storage's content type is never trusted.
 // Note: ImageScript 1.x resizes with nearest-neighbour only; fine for a QA preview. JPEG drops alpha.
@@ -22,11 +24,18 @@ function pngSize(b: Uint8Array): { w: number; h: number } | null {
   return { w: v.getUint32(16), h: v.getUint32(20) };
 }
 
-export function createReducer(lib: ImageLib) {
+/**
+ * `load` is called on the first reduction only (never at boot), so a library that fails to load breaks ver_foto
+ * alone, not the whole server. A failed load is retried on the next call.
+ */
+export function createReducer(load: () => Promise<ImageLib>) {
+  let loading: Promise<ImageLib> | null = null;
+  const library = () => (loading ??= load().catch((e) => { loading = null; throw e; }));
   return async (bytes: Uint8Array): Promise<{ bytes: Uint8Array; mimeType: 'image/jpeg' }> => {
     if (bytes.length > MAX_INPUT_BYTES) throw new Error('too big');
     const declared = pngSize(bytes);
     if (declared && declared.w * declared.h > MAX_PIXELS) throw new Error('too many pixels');
+    const lib = await library();
     const decoded = await lib.decode(bytes);
     if (!(decoded instanceof lib.Image)) throw new Error('not a still image'); // GIF frames or anything else
     const img = decoded as unknown as DecodedImage;
