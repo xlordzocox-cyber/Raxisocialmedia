@@ -62,3 +62,24 @@
 .foto-header { flex-wrap: wrap; gap: 6px; }
 .foto-header .hq-session-controls { flex: 0 1 auto; flex-wrap: wrap; }
 .foto-detail > *, .foto-detail-body > * { min-width: 0; overflow-wrap: anywhere; }
+/* Exportar para Instagram: native modal <dialog> (top layer, inert page, Esc). */
+.ig-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--ink); }
+.ig-dialog[open] { display: grid; gap: 10px; }
+.ig-dialog:modal { overscroll-behavior: contain; }
+.ig-dialog::backdrop { background: rgba(0,0,0,.65); overflow: hidden; overscroll-behavior: contain; }
+.ig-dialog h1 { margin: 0; font-size: 18px; }
+.ig-dialog button { min-height: 44px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.ig-dialog .media-filters button { min-height: 36px; }
+.ig-body { display: grid; gap: 8px; }
+.ig-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ig-format { display: inline-flex; gap: 6px; align-items: center; }
+.ig-format button[aria-pressed='true'] { outline: 2px solid var(--accent); }
+.ig-preview { position: relative; overflow: hidden; width: 240px; margin: 0 auto; border-radius: 8px; background: var(--bg); touch-action: none; cursor: grab; }
+.ig-preview:active { cursor: grabbing; }
+.ig-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ig-preview img { position: absolute; top: 0; left: 0; max-width: none; user-select: none; pointer-events: none; }
+.ig-error { margin: 0; color: var(--status-danger); }
+.ig-result { display: grid; gap: 6px; }
+.ig-link { overflow-wrap: anywhere; color: var(--accent); }
+.ig-variants h4 { margin: 8px 0 4px; font-size: 14px; }
+.ig-variants ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

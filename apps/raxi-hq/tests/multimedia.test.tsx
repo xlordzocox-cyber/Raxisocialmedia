@@ -103,3 +103,158 @@ test('Multimedia detail offers a continuity series from a loose photo, never fro
   assert.match(JSON.stringify(view.toJSON()), /Clasifica su nivel/);
   act(() => view.unmount());
 });
+
+// ---- Exportar para Instagram ----
+type Invoke = [string, FormData];
+const igRows = [...assets, variant('v1', 'a2', '2026-11-17T10:00:00Z')];
+function igClient(reply: (body: FormData) => { data: unknown; error: unknown } = () => ({ data: { asset_id: 'v9', url: 'https://signed.example/ig.jpg?token=t', expires_at: '2026-11-30T10:00:00Z' }, error: null })) {
+  const invokes: Invoke[] = []; let reads = 0;
+  const client = {
+    rpc: async () => ({ data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null }),
+    from: (name: string) => ({ select: () => ({ eq: async () => { if (name === 'raxi_assets') reads += 1; return { data: name === 'raxi_assets' ? igRows : name === 'raxi_portfolio_items' ? items : collections, error: null }; } }) }),
+    storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: 'https://signed.example/' + p })), error: null }) }) },
+    functions: { invoke: async (name: string, opts: { body: FormData }) => { invokes.push([name, opts.body]); return reply(opts.body); } },
+  } as unknown as SupabaseClient;
+  return { client, invokes, reads: () => reads };
+}
+const fakeImg = { naturalWidth: 1152, naturalHeight: 2048 } as unknown as HTMLImageElement;
+const igDeps = (face: { x: number; y: number; w: number; h: number } | null = null) => {
+  const renders: { crop: unknown; out: { w: number; h: number }; q: number }[] = [];
+  return {
+    renders,
+    deps: {
+      detectFace: async () => face,
+      loadImage: async () => fakeImg,
+      renderJpeg: async (_img: HTMLImageElement, crop: unknown, out: { w: number; h: number }, q: number) => { renders.push({ crop, out, q }); return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' }); },
+    },
+  };
+};
+const tick = () => new Promise((r) => setTimeout(r, 20));
+const textOf = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+const button = (r: ReactTestRenderer, label: string) => r.root.findAll((n) => n.type === 'button' && [n.props.children].flat().join('') === label)[0];
+async function renderIg(client: SupabaseClient, deps: ReturnType<typeof igDeps>['deps']) {
+  let r!: ReactTestRenderer;
+  await act(async () => { r = create(<MemoryRouter><MultimediaPage client={client} ownerId={owner} instagram={deps} /></MemoryRouter>); await tick(); });
+  return r;
+}
+const openPhoto = async (r: ReactTestRenderer, file: string) => {
+  await act(async () => { r.root.find((n) => n.type === 'button' && n.props['aria-label'] === `Foto mcp_seedream-${file}.jpg`).props.onClick(); });
+};
+
+test('Instagram export button: PUBLIC only; unclassified explains why; NSFW shows nothing', async () => {
+  const { client } = igClient();
+  const r = await renderIg(client, igDeps().deps);
+  await openPhoto(r, '2');
+  assert.ok(button(r, 'Exportar para Instagram'), 'public photo → export button');
+  await act(async () => { button(r, 'Sin clasificar (1)').props.onClick(); });
+  await openPhoto(r, '5');
+  assert.equal(button(r, 'Exportar para Instagram'), undefined);
+  assert.match(textOf(r), /Clasifica su nivel para exportarla/);
+  const g = globalThis as unknown as { window?: unknown };
+  const prev = g.window; g.window = { confirm: () => true };
+  try {
+    await act(async () => { button(r, '🔒 Ocultas · NSFW (1)').props.onClick(); });
+    await openPhoto(r, '4');
+    assert.equal(button(r, 'Exportar para Instagram'), undefined);
+    assert.doesNotMatch(textOf(r), /para exportarla|Exportar para Instagram/);
+  } finally { g.window = prev; }
+  act(() => r.unmount());
+});
+
+test('Instagram export: no face → notice, export still works in 4:5 with 24 h, link shown, archive reloaded', async () => {
+  const { client, invokes, reads } = igClient();
+  const { deps, renders } = igDeps(null);
+  const r = await renderIg(client, deps);
+  await openPhoto(r, '2');
+  await act(async () => { button(r, 'Exportar para Instagram').props.onClick(); await tick(); });
+  assert.match(textOf(r), /No encontré la cara; ajusta el recorte/);
+  assert.equal(r.root.findAllByType('dialog').length, 1, 'native <dialog>');
+  const before = reads();
+  await act(async () => { button(r, 'Exportar y crear enlace').props.onClick(); await tick(); });
+  assert.equal(invokes.length, 1);
+  const [name, body] = invokes[0];
+  assert.equal(name, 'instagram-export');
+  assert.deepEqual([body.get('action'), body.get('parent_id'), body.get('format'), body.get('ttl'), body.get('face')], ['export', 'a2', '4:5', '86400', '0']);
+  assert.ok(body.get('file') instanceof Blob);
+  assert.equal(body.get('sha256'), null, 'no client hash: the server computes its own');
+  // 1152×2048 portrait → widest 4:5 crop is 1152×1440, default focus y=0.35 → round(716.8 - 720) clamped to the top edge
+  assert.deepEqual(JSON.parse(String(body.get('crop'))), { x: 0, y: 0, w: 1152, h: 1440 });
+  assert.deepEqual(renders[0].out, { w: 1080, h: 1350 });
+  assert.equal(renders[0].q, 0.9);
+  const text = textOf(r);
+  assert.match(text, /https:\/\/signed\.example\/ig\.jpg\?token=t/);
+  assert.ok(button(r, 'Copiar enlace'));
+  assert.match(text, /Descargar JPEG/);
+  assert.match(text, /Caduca/);
+  assert.ok(reads() > before, 'onExported reloads the archive so the new variant appears');
+  act(() => r.unmount());
+});
+
+test('Instagram export: a detected face centers the crop and is reported; 9:16 says Solo Story', async () => {
+  const { client, invokes } = igClient();
+  const r = await renderIg(client, igDeps({ x: 500, y: 300, w: 200, h: 200 }).deps);
+  await openPhoto(r, '2');
+  await act(async () => { button(r, 'Exportar para Instagram').props.onClick(); await tick(); });
+  assert.doesNotMatch(textOf(r), /No encontré la cara/);
+  assert.ok(button(r, 'Recentrar en la cara'));
+  await act(async () => { button(r, '9:16').props.onClick(); });
+  assert.match(textOf(r), /Solo Story/);
+  await act(async () => { button(r, '7 días').props.onClick(); });
+  await act(async () => { button(r, 'Exportar y crear enlace').props.onClick(); await tick(); });
+  const body = invokes[0][1];
+  assert.deepEqual([body.get('format'), body.get('ttl'), body.get('face')], ['9:16', '604800', '1']);
+  // full 1152×2048 is 9:16 exactly
+  assert.deepEqual(JSON.parse(String(body.get('crop'))), { x: 0, y: 0, w: 1152, h: 2048 });
+  act(() => r.unmount());
+});
+
+test('Instagram export: dragging the preview moves the crop inside the image', async () => {
+  const { client, invokes } = igClient();
+  const r = await renderIg(client, igDeps(null).deps);
+  await openPhoto(r, '2');
+  await act(async () => { button(r, 'Exportar para Instagram').props.onClick(); await tick(); });
+  await act(async () => { button(r, '1:1').props.onClick(); });
+  const preview = r.root.find((n) => n.props['aria-label'] === 'Vista previa del recorte' && typeof n.props.onPointerDown === 'function');
+  await act(async () => { preview.props.onPointerDown({ clientX: 100, clientY: 100, pointerId: 1, currentTarget: {} }); });
+  await act(async () => { preview.props.onPointerMove({ clientX: 100, clientY: -10000, pointerId: 1 }); });
+  await act(async () => { preview.props.onPointerUp({ pointerId: 1 }); });
+  await act(async () => { button(r, 'Exportar y crear enlace').props.onClick(); await tick(); });
+  // dragging the photo up moves the crop down; clamped to the bottom edge (2048 - 1152)
+  assert.deepEqual(JSON.parse(String(invokes[0][1].get('crop'))), { x: 0, y: 896, w: 1152, h: 1152 });
+  act(() => r.unmount());
+});
+
+test('Instagram export: a 403 shows the server message as an alert inside the dialog', async () => {
+  const forbidden = { context: { status: 403, json: async () => ({ error: 'Solo se pueden exportar fotos públicas.' }) } };
+  const { client } = igClient(() => ({ data: null, error: forbidden }));
+  const r = await renderIg(client, igDeps(null).deps);
+  await openPhoto(r, '2');
+  await act(async () => { button(r, 'Exportar para Instagram').props.onClick(); await tick(); });
+  await act(async () => { button(r, 'Exportar y crear enlace').props.onClick(); await tick(); });
+  const dialog = r.root.findByType('dialog');
+  const alerts = dialog.findAll((n) => n.props.role === 'alert');
+  assert.equal(alerts.length, 1);
+  assert.match([alerts[0].props.children].flat().join(''), /Solo se pueden exportar fotos públicas/);
+  assert.doesNotMatch(textOf(r), /Copiar enlace/);
+  act(() => r.unmount());
+});
+
+test('Instagram variants: list format and date; «Nuevo enlace» asks the TTL and links without cropping', async () => {
+  const { client, invokes } = igClient();
+  const { deps, renders } = igDeps(null);
+  const r = await renderIg(client, deps);
+  await openPhoto(r, '2');
+  assert.match(textOf(r), /Variantes para Instagram/);
+  assert.match(textOf(r), /4:5/);
+  await act(async () => { button(r, 'Nuevo enlace').props.onClick(); });
+  await act(async () => { button(r, '72 h').props.onClick(); });
+  await act(async () => { button(r, 'Crear enlace').props.onClick(); await tick(); });
+  assert.equal(invokes.length, 1);
+  const [name, body] = invokes[0];
+  assert.equal(name, 'instagram-export');
+  assert.deepEqual([body.get('action'), body.get('asset_id'), body.get('ttl')], ['link', 'v1', '259200']);
+  assert.equal(renders.length, 0, 'no re-crop');
+  assert.match(textOf(r), /https:\/\/signed\.example\/ig\.jpg\?token=t/);
+  assert.ok(button(r, 'Copiar enlace'));
+  act(() => r.unmount());
+});
