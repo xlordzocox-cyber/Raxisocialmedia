@@ -4,6 +4,7 @@
 // the month spend RPC with the verified user as actor, and the audit insert (authenticated can't insert there).
 // No Deno or npm imports: the client type is structural so the file is unit-tested under Node.
 import type { McpDeps, TakeRow } from './tools.ts';
+import { MAX_INPUT_BYTES } from './image.ts';
 
 const BUCKET = 'raxi-hq-private';
 /** PostgREST select: recreation takes only, with the recreation's character, channel and level. */
@@ -38,7 +39,8 @@ function toTake(r: TakeDb): TakeRow | null {
 
 export function makeMcpDeps(o: {
   user: QueryClient; server: QueryClient; userId: string; workspaceId: string;
-  reduce(bytes: Uint8Array, mimeType: string): Promise<{ bytes: Uint8Array; mimeType: string }>;
+  /** Always returns a JPEG of at most 1024 px (image.ts). */
+  reduce(bytes: Uint8Array): Promise<{ bytes: Uint8Array; mimeType: string }>;
 }): McpDeps {
   const ws = o.workspaceId;
   const lockedVersions = async () => {
@@ -73,15 +75,18 @@ export function makeMcpDeps(o: {
       return ((data as TakeDb[] | null) ?? []).map(toTake).filter((t): t is TakeRow => t !== null);
     },
     async take(id) {
-      const { data, error } = await o.user.from('raxi_sheet_takes').select(TAKE_SELECT).eq('workspace_id', ws).eq('id', id).maybeSingle();
+      // PUBLIC filter here too (defence in depth): tools.ts refuses non-PUBLIC rows as well.
+      const { data, error } = await o.user.from('raxi_sheet_takes').select(TAKE_SELECT).eq('workspace_id', ws).eq('id', id).eq('raxi_recreations.level', 'PUBLIC').maybeSingle();
       if (error) throw new Error('take');
       return data ? toTake(data as TakeDb) : null;
     },
     async download(path) {
+      // Service-role download: repeat the path guard instead of trusting the caller.
+      if (!path.startsWith(`${ws}/`) || /(^|\/)\.\.?(\/|$)|\/\/|\\/.test(path)) throw new Error('path');
       const { data, error } = await o.server.storage.from(BUCKET).download(path);
       if (error || !data) throw new Error('download');
-      const bytes = new Uint8Array(await data.arrayBuffer());
-      return o.reduce(bytes, data.type || (path.endsWith('.png') ? 'image/png' : 'image/jpeg'));
+      if (data.size > MAX_INPUT_BYTES) throw new Error('too big'); // before reading it into memory
+      return o.reduce(new Uint8Array(await data.arrayBuffer()));
     },
     async monthSpendMills() {
       const { data, error } = await o.server.rpc('raxi_sheet_month_spend', { p_actor: o.userId });

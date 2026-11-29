@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import * as imagescript from 'imagescript';
 import { makeMcpDeps, TAKE_SELECT, type QueryClient } from '../../../supabase/functions/raxi-creation/deps';
-import { createReducer, MAX_SIDE, PASS_THROUGH_BYTES } from '../../../supabase/functions/raxi-creation/image';
+import { createReducer, MAX_INPUT_BYTES, MAX_SIDE } from '../../../supabase/functions/raxi-creation/image';
 
 const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ws = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -36,7 +36,7 @@ function fakeClient(answers: Record<string, unknown>, storage?: { blob: Blob | n
   };
   return { client: client as unknown as QueryClient, calls, storageCalls, rpcCalls, inserts };
 }
-const identityReduce = async (bytes: Uint8Array, mimeType: string) => ({ bytes, mimeType });
+const identityReduce = async (bytes: Uint8Array) => ({ bytes, mimeType: 'image/jpeg' });
 const takeRow = (over: Record<string, unknown> = {}) => ({ id: '10000000-0000-4000-8000-000000000001', status: 'SUCCEEDED', cost_mills: 36, created_at: '2026-11-20T10:00:00Z', object_path: `${ws}/recreate/1.png`,
   raxi_recreations: { character_id: 'vesper-corvus', channel: 'INSTAGRAM', level: 'PUBLIC' }, ...over });
 
@@ -54,11 +54,12 @@ test('mcp deps: takes are read with the user client, recreation takes only, PUBL
     assert.ok(ops.some((o) => JSON.stringify(o) === JSON.stringify(op)), `missing ${JSON.stringify(op)}`);
 });
 
-test('mcp deps: take by id keeps the real level so the tools can refuse it, and a DB error throws', async () => {
-  const user = fakeClient({ raxi_sheet_takes: [takeRow({ raxi_recreations: { character_id: 'vesper-corvus', channel: 'FANVUE_FEED', level: 'NSFW' } })] });
+test('mcp deps: take by id filters workspace and PUBLIC level, and a DB error throws', async () => {
+  const user = fakeClient({ raxi_sheet_takes: [takeRow()] });
   const deps = makeMcpDeps({ user: user.client, server: fakeClient({}).client, userId: owner, workspaceId: ws, reduce: identityReduce });
-  assert.equal((await deps.take('10000000-0000-4000-8000-000000000001'))?.level, 'NSFW');
-  assert.ok(user.calls[0].ops.some((o) => JSON.stringify(o) === JSON.stringify(['eq', 'workspace_id', ws])));
+  assert.equal((await deps.take('10000000-0000-4000-8000-000000000001'))?.level, 'PUBLIC');
+  for (const op of [['select', TAKE_SELECT], ['eq', 'workspace_id', ws], ['eq', 'id', '10000000-0000-4000-8000-000000000001'], ['eq', 'raxi_recreations.level', 'PUBLIC'], ['maybeSingle']])
+    assert.ok(user.calls[0].ops.some((o) => JSON.stringify(o) === JSON.stringify(op)), `missing ${JSON.stringify(op)}`);
   const broken = makeMcpDeps({ user: fakeClient({ 'raxi_sheet_takes:error': { message: 'x' } }).client, server: fakeClient({}).client, userId: owner, workspaceId: ws, reduce: identityReduce });
   await assert.rejects(broken.take('10000000-0000-4000-8000-000000000001'));
 });
@@ -79,13 +80,20 @@ test('mcp deps: characters and identity come from the user client with the lates
 test('mcp deps: download uses the service client on the private bucket and reduces the image', async () => {
   const server = fakeClient({}, { blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }) });
   const seen: string[] = [];
-  const deps = makeMcpDeps({ user: fakeClient({}).client, server: server.client, userId: owner, workspaceId: ws, reduce: async (b, m) => { seen.push(`${b.length}:${m}`); return { bytes: new Uint8Array([9]), mimeType: 'image/jpeg' }; } });
+  const deps = makeMcpDeps({ user: fakeClient({}).client, server: server.client, userId: owner, workspaceId: ws, reduce: async (b) => { seen.push(String(b.length)); return { bytes: new Uint8Array([9]), mimeType: 'image/jpeg' }; } });
   const out = await deps.download(`${ws}/recreate/1.png`);
   assert.deepEqual(server.storageCalls, [{ bucket: 'raxi-hq-private', path: `${ws}/recreate/1.png` }]);
-  assert.deepEqual(seen, ['3:image/png']);
+  assert.deepEqual(seen, ['3'], 'Storage content type is never trusted');
   assert.deepEqual(out, { bytes: new Uint8Array([9]), mimeType: 'image/jpeg' });
   const failing = makeMcpDeps({ user: fakeClient({}).client, server: fakeClient({}, { blob: null, error: { message: 'gone' } }).client, userId: owner, workspaceId: ws, reduce: identityReduce });
   await assert.rejects(failing.download(`${ws}/recreate/1.png`));
+  const guarded = fakeClient({}, { blob: new Blob([new Uint8Array([1])]) });
+  const g = makeMcpDeps({ user: fakeClient({}).client, server: guarded.client, userId: owner, workspaceId: ws, reduce: identityReduce });
+  for (const p of [`${otherWs}/recreate/1.png`, `${ws}/../${otherWs}/x.png`, `${ws}//x.png`]) await assert.rejects(g.download(p));
+  assert.deepEqual(guarded.storageCalls, [], 'a bad path never reaches Storage');
+  const huge = { size: MAX_INPUT_BYTES + 1, type: 'image/png', arrayBuffer: () => { throw new Error('must not read'); } } as unknown as Blob;
+  const h = makeMcpDeps({ user: fakeClient({}).client, server: fakeClient({}, { blob: huge }).client, userId: owner, workspaceId: ws, reduce: identityReduce });
+  await assert.rejects(h.download(`${ws}/recreate/1.png`), /too big/);
 });
 
 test('mcp deps: month spend uses the verified user as actor; audit inserts AGENT rows with the user id', async () => {
@@ -106,9 +114,21 @@ test('mcp deps: month spend uses the verified user as actor; audit inserts AGENT
 // ---------------- Image reduction (ImageScript 1.3.1, the same library the Edge Function imports) ----------------
 const reduce = createReducer(imagescript);
 
-test('mcp image: small images pass through untouched', async () => {
-  const bytes = new Uint8Array(1000).fill(7);
-  assert.deepEqual(await reduce(bytes, 'image/png'), { bytes, mimeType: 'image/png' });
+test('mcp image: a small PNG is still re-encoded as JPEG and keeps its size', async () => {
+  const img = new imagescript.Image(300, 200); img.fill(0x336699ff);
+  const out = await reduce(await img.encode());
+  assert.equal(out.mimeType, 'image/jpeg');
+  assert.deepEqual([out.bytes[0], out.bytes[1]], [0xff, 0xd8]);
+  const back = await imagescript.decode(out.bytes) as InstanceType<typeof imagescript.Image>;
+  assert.deepEqual([back.width, back.height], [300, 200]);
+});
+
+test('mcp image: a wide small-file image is still reduced to 1024 px', async () => {
+  const img = new imagescript.Image(3000, 1500); img.fill(0xffffffff);
+  const png = await img.encode();
+  assert.ok(png.length < 1024 * 1024);
+  const back = await imagescript.decode((await reduce(png)).bytes) as InstanceType<typeof imagescript.Image>;
+  assert.deepEqual([back.width, back.height], [1024, 512]);
 });
 
 test('mcp image: a large take becomes a JPEG of at most 1024 px on the long side, keeping the ratio', async () => {
@@ -116,8 +136,8 @@ test('mcp image: a large take becomes a JPEG of at most 1024 px on the long side
   let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) % 256; // noisy, so the PNG stays large
   for (let y = 1; y <= 2048; y += 1) for (let x = 1; x <= 1152; x += 1) img.setPixelAt(x, y, imagescript.Image.rgbaToColor(rnd(), rnd(), rnd(), 255));
   const png = await img.encode(1);
-  assert.ok(png.length > PASS_THROUGH_BYTES, `fixture must be large (${png.length})`);
-  const out = await reduce(png, 'image/png');
+  assert.ok(png.length > 1024 * 1024, `fixture must be large (${png.length})`);
+  const out = await reduce(png);
   assert.equal(out.mimeType, 'image/jpeg');
   assert.deepEqual([out.bytes[0], out.bytes[1]], [0xff, 0xd8]);
   const back = await imagescript.decode(out.bytes) as InstanceType<typeof imagescript.Image>;
@@ -126,8 +146,12 @@ test('mcp image: a large take becomes a JPEG of at most 1024 px on the long side
   assert.ok(out.bytes.length < png.length);
 });
 
-test('mcp image: undecodable or animated input throws', async () => {
-  await assert.rejects(reduce(new Uint8Array(PASS_THROUGH_BYTES + 1).fill(1), 'image/png'));
+test('mcp image: undecodable, oversized or huge-canvas input throws before decoding', async () => {
+  await assert.rejects(reduce(new Uint8Array(2000).fill(1)));
+  await assert.rejects(reduce(new Uint8Array(MAX_INPUT_BYTES + 1)), /too big/);
+  const header = new Uint8Array(33); header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const v = new DataView(header.buffer); v.setUint32(16, 20000); v.setUint32(20, 20000);
+  await assert.rejects(reduce(header), /too many pixels/);
 });
 
 // ---------------- RLS: the user client can never see another workspace's takes ----------------
@@ -166,4 +190,6 @@ test('mcp RLS: as the owner, the PUBLIC recreation-takes query returns only own 
   await db.exec(`reset role; select set_config('test.uid', '${owner}', false); set role authenticated;`);
   const byId = await db.query(`select id from public.raxi_sheet_takes where id = '40000000-0000-4000-8000-000000000003'`);
   assert.equal(byId.rows.length, 0, 'a foreign take is invisible even by id');
+  const nsfwById = await db.query(`select t.id from public.raxi_sheet_takes t join public.raxi_recreations r on r.id = t.recreation_id where t.id = '40000000-0000-4000-8000-000000000002' and r.level = 'PUBLIC'`);
+  assert.equal(nsfwById.rows.length, 0, 'the by-id query (with the PUBLIC filter deps.take applies) never returns an NSFW take');
 });
