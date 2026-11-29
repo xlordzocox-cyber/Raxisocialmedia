@@ -9,7 +9,7 @@
 .auth-card button { text-align: center; }
 .auth-card button:disabled { opacity: .6; cursor: wait; }
 .auth-card [role=alert] { color: #ffb4b4; }
-.oauth-consent-warning { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 8px; }
+.oauth-consent-warning { color: var(--ink); padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 8px; }
 .oauth-consent-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 18px 0; font-size: 14px; }
 .oauth-consent-details dt { color: var(--muted); }
 .oauth-consent-details dd { margin: 0; overflow-wrap: anywhere; }

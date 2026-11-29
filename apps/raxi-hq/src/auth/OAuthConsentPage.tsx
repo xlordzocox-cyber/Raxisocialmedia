@@ -32,6 +32,7 @@ export function OAuthConsentPage({ api = supabase?.auth.oauth ?? null, go = (url
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const goRef = useRef(go); // a new default `go` each render must not re-run the effect
   goRef.current = go;
+  const deciding = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -55,19 +56,20 @@ export function OAuthConsentPage({ api = supabase?.auth.oauth ?? null, go = (url
   }, [id, api]);
 
   async function decide(approve: boolean) {
-    if (!api || !id || busy) return;
+    if (!api || !id || deciding.current) return; // synchronous lock: two clicks in the same tick send one decision
+    deciding.current = true;
     setBusy(true); setDecisionError(null);
+    const failed = () => { deciding.current = false; setDecisionError('No se pudo registrar tu decisión. Inténtalo de nuevo.'); setBusy(false); };
     try {
       const { data, error } = approve
         ? await api.approveAuthorization(id, { skipBrowserRedirect: true })
         : await api.denyAuthorization(id, { skipBrowserRedirect: true });
       const url = error ? null : safeRedirect(data?.redirect_url);
-      if (!url) { setDecisionError('No se pudo registrar tu decisión. Inténtalo de nuevo.'); setBusy(false); return; }
+      if (!url) { failed(); return; }
       setState({ kind: 'leaving' });
-      go(url);
+      goRef.current(url);
     } catch {
-      setDecisionError('No se pudo registrar tu decisión. Inténtalo de nuevo.');
-      setBusy(false);
+      failed();
     }
   }
 

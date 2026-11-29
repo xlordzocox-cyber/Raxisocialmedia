@@ -1,11 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderToString } from 'react-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthStore } from '../src/auth/authStore';
 import { AuthProvider } from '../src/auth/AuthProvider';
-import { AuthRoutes, safeReturnPath } from '../src/auth/AuthRoutes';
+import { AuthRoutes, ProtectedRoute, safeReturnPath } from '../src/auth/AuthRoutes';
 import { OAuthConsentPage, safeRedirect, type ConsentApi } from '../src/auth/OAuthConsentPage';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
@@ -32,10 +31,25 @@ async function mount(search: string, consent: ConsentApi) {
   return { view, text, button, went };
 }
 
-test('oauth consent: without a session the route sends you to login and comes back with the same authorization_id', () => {
-  const html = renderToString(<AuthProvider store={new AuthStore(null)}><MemoryRouter initialEntries={[`/oauth/consent?authorization_id=${ID}`]}><AuthRoutes /></MemoryRouter></AuthProvider>);
-  assert.doesNotMatch(html, /Aprobar/);
-  assert.equal(safeReturnPath(`/oauth/consent?authorization_id=${ID}`), `/oauth/consent?authorization_id=${ID}`);
+test('oauth consent: without a session the route sends you to login, keeping the full URL to come back to', async () => {
+  const target = `/oauth/consent?authorization_id=${ID}`;
+  // The real app routes: the consent page is gated and the login page is what renders.
+  let app!: ReactTestRenderer;
+  await act(async () => { app = create(<AuthProvider store={new AuthStore(null)}><MemoryRouter initialEntries={[target]}><AuthRoutes /></MemoryRouter></AuthProvider>); });
+  assert.doesNotMatch(JSON.stringify(app.toJSON()), /Claude podrá ver/);
+  assert.match(JSON.stringify(app.toJSON()), /RAXI HQ/);
+  await act(async () => app.unmount());
+  // The gate itself: it lands on /login with state.from = path + query, and Login returns there.
+  let seen: { pathname: string; from: unknown } | null = null;
+  function Probe() { const l = useLocation(); seen = { pathname: l.pathname, from: (l.state as { from?: unknown } | null)?.from }; return null; }
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(<AuthProvider store={new AuthStore(null)}><MemoryRouter initialEntries={[target]}><Routes>
+    <Route element={<ProtectedRoute />}><Route path="/oauth/consent" element={<OAuthConsentPage api={api().consent} go={() => {}} />} /></Route>
+    <Route path="/login" element={<Probe />} />
+  </Routes></MemoryRouter></AuthProvider>); });
+  assert.deepEqual(seen, { pathname: '/login', from: target });
+  assert.equal(safeReturnPath(seen!.from), target, 'Login sends you back to the same authorization_id');
+  await act(async () => view.unmount());
 });
 
 test('oauth consent: with details it shows the client, the account, where it returns and a clear warning, then approves', async () => {
@@ -94,3 +108,12 @@ test('oauth consent: only http(s) redirects are followed', async () => {
   assert.match(m.text(), /No se pudo cargar la solicitud/);
 });
 
+
+test('oauth consent: two clicks in the same tick send a single decision', async () => {
+  const { consent, calls } = api();
+  const m = await mount(`?authorization_id=${ID}`, consent);
+  const approve = m.button('Aprobar')!.props.onClick;
+  await act(async () => { await Promise.all([approve(), approve(), m.button('Rechazar')!.props.onClick()]); });
+  assert.deepEqual(calls.slice(1), [`approve:${ID}:true`]);
+  assert.equal(m.went.length, 1);
+});
