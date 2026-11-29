@@ -16,6 +16,10 @@ verify_jwt = true
 [functions.sheet-creator]
 verify_jwt = true
 
+# Exportar para Instagram: variante JPEG, enlace firmado y auditoría. Solo fotos PUBLIC.
+[functions.instagram-export]
+verify_jwt = true
+
 # MCP raxi-creation (Fase 1, solo lectura). verify_jwt = false porque la función
 # verifica ella misma el token OAuth del usuario con @supabase/server
 # (withOAuthProtectedResource + withSupabase({ auth: 'user' })).
