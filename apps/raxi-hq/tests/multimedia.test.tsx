@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { MemoryRouter } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildMedia, filterMedia, groupByDay } from '../src/portfolio/mediaModel';
+import { buildMedia, countBySection, filterMedia, groupByDay } from '../src/portfolio/mediaModel';
 import { MultimediaPage } from '../src/portfolio/MultimediaPage';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { value: true, configurable: true });
@@ -37,6 +37,33 @@ test('media model: foreign rows, foreign paths, bad hashes are rejected; non-ima
   assert.throws(() => buildMedia(ws, [{ ...assets[0], sha256: 'bad' }], [], []));
   assert.throws(() => buildMedia(ws, [], [{ ...items[0], workspace_id: 'other' }], collections));
   assert.equal(buildMedia(ws, [{ ...assets[0], mime_type: 'video/mp4' }], [], []).assets.length, 0);
+});
+
+const variant = (id: string, parent: string | null, created: string, extra: Record<string, unknown> = {}) => ({
+  id, workspace_id: ws, kind: 'OTHER', parent_asset_id: parent, object_path: `${ws}/${id}/instagram.jpg`, mime_type: 'image/jpeg', sha256: sha, byte_size: 1024,
+  external_asset_id: null, metadata: { purpose: 'instagram', format: '4:5', content_level: 'PUBLIC', character_id: 'vesper-corvus' }, created_at: created, ...extra,
+});
+
+test('media model: Instagram variants group under their original, newest first, outside assets/counts', () => {
+  const rows = [...assets, variant('v1', 'a1', '2026-11-17T10:00:00Z'), variant('v2', 'a1', '2026-11-18T10:00:00Z', { metadata: { purpose: 'instagram', format: '1:1' } })];
+  const view = buildMedia(ws, rows, items, collections);
+  assert.deepEqual(view.assets.map((a) => a.id), ['a5', 'a4', 'a2', 'a3', 'a1']);
+  assert.deepEqual(view.variants.a1.map((v) => [v.id, v.format]), [['v2', '1:1'], ['v1', '4:5']]);
+  assert.equal(view.variants.a1[0].objectPath, `${ws}/v2/instagram.jpg`);
+  assert.equal(view.variants.a1[0].createdAt, '2026-11-18T10:00:00Z');
+  assert.deepEqual(countBySection(view.assets), { PUBLIC: 3, HIDDEN: 1, UNCLASSIFIED: 1 });
+  assert.deepEqual(view.characters, ['raxi-vox', 'vesper-corvus']);
+});
+
+test('media model: orphan or invalid variants are ignored; foreign variants still throw', () => {
+  const orphan = variant('v1', 'zz', '2026-11-17T10:00:00Z');
+  const badFormat = variant('v2', 'a1', '2026-11-17T10:00:00Z', { metadata: { purpose: 'instagram', format: '16:9' } });
+  const noParent = variant('v3', null, '2026-11-17T10:00:00Z');
+  const view = buildMedia(ws, [...assets, orphan, badFormat, noParent], items, collections);
+  assert.deepEqual(view.variants, {});
+  assert.equal(view.assets.length, 5);
+  assert.throws(() => buildMedia(ws, [...assets, variant('v4', 'a1', '2026-11-17T10:00:00Z', { workspace_id: 'other' })], [], []));
+  assert.throws(() => buildMedia(ws, [...assets, variant('v5', 'a1', '2026-11-17T10:00:00Z', { object_path: 'other/v5/instagram.jpg' })], [], []));
 });
 
 test('Multimedia page renders every archived photo read-only (no writes)', async () => {
