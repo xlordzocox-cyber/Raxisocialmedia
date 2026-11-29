@@ -12,28 +12,28 @@ import imagescript from 'npm:imagescript@1.3.1';
 import { createTools } from './tools.ts';
 import { makeMcpDeps, type QueryClient } from './deps.ts';
 import { createReducer, type ImageLib } from './image.ts';
-import { registerAll, SERVER_INSTRUCTIONS, toolDefinitions } from './registry.ts';
+import { lazyTools, registerAll, SERVER_INSTRUCTIONS, toolDefinitions } from './registry.ts';
 
 // Service credential exists only in the managed Edge runtime; it is never returned or logged. It is used only for
 // the RLS-confirmed download, the month-spend RPC and the audit insert (see deps.ts).
 const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const reduce = createReducer(imagescript as unknown as ImageLib);
-const json = (status: number, error: string) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
-
 Deno.serve(
   pipeline([withOAuthProtectedResource(), withSupabase({ auth: 'user' })], async (req: Request, { supabase }) => {
     const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1] ?? '';
-    const { data: who, error: whoError } = await supabase.auth.getUser(token);
-    if (whoError || !who.user || who.user.is_anonymous) return json(401, 'Sesión no válida.');
-    const userId = who.user.id;
-    const { data: wsRow, error: wsError } = await supabase.from('raxi_workspaces').select('id').eq('owner_user_id', userId).eq('slug', 'raxi-hq').maybeSingle();
-    if (wsError) return json(500, 'No se pudo leer el workspace.');
-    if (!wsRow) return json(403, 'No tienes acceso a Raxi HQ.');
-
-    const tools = createTools(makeMcpDeps({
-      user: supabase as unknown as QueryClient, server: service as unknown as QueryClient,
-      userId, workspaceId: wsRow.id as string, reduce,
-    }));
+    // withSupabase already rejected invalid tokens. User and workspace are resolved only when a tool runs.
+    const tools = lazyTools(async () => {
+      const { data: who, error: whoError } = await supabase.auth.getUser(token);
+      if (whoError || !who.user || who.user.is_anonymous) return 'Sesión no válida. Vuelve a conectar Raxi HQ.';
+      // (owner_user_id, slug) is unique in raxi_workspaces, so maybeSingle never sees two rows.
+      const { data: wsRow, error: wsError } = await supabase.from('raxi_workspaces').select('id').eq('owner_user_id', who.user.id).eq('slug', 'raxi-hq').maybeSingle();
+      if (wsError) throw new Error('workspace');
+      if (!wsRow) return 'No tienes acceso a Raxi HQ.';
+      return createTools(makeMcpDeps({
+        user: supabase as unknown as QueryClient, server: service as unknown as QueryClient,
+        userId: who.user.id, workspaceId: wsRow.id as string, reduce,
+      }));
+    });
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: 'raxi-creation', version: '1.0.0' }, { instructions: SERVER_INSTRUCTIONS });
       registerAll(server as never, toolDefinitions(z), tools);

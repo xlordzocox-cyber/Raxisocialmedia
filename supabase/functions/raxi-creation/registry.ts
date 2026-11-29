@@ -45,7 +45,32 @@ export function toolDefinitions(z: Z): ToolDefinition[] {
   ];
 }
 
-/** Registers every definition on an McpServer (structural type, so tests pass a fake). */
+/**
+ * Resolves the user and workspace only when a tool is actually called (not on initialize, tools/list or ping),
+ * once per request. If resolution fails, the call answers a tool error the client can show, never a bare HTTP error.
+ * `resolve` returns the tools, or a Spanish message for the user when access is refused.
+ */
+export function lazyTools(resolve: () => Promise<Tools | string>): Tools {
+  let pending: Promise<Tools | string> | null = null;
+  const get = () => (pending ??= resolve().catch(() => 'No se pudo completar la consulta. Inténtalo de nuevo.'));
+  const call = async (pick: (t: Tools) => Promise<ToolResult>): Promise<ToolResult> => {
+    const t = await get();
+    return typeof t === 'string' ? { content: [{ type: 'text', text: t }], isError: true } : pick(t);
+  };
+  return {
+    personajes: () => call((t) => t.personajes()),
+    identidad: (a) => call((t) => t.identidad(a)),
+    fotos: (a) => call((t) => t.fotos(a)),
+    ver_foto: (a) => call((t) => t.ver_foto(a)),
+    presupuesto: () => call((t) => t.presupuesto()),
+  };
+}
+
+/**
+ * Registers every definition on an McpServer (structural type, so tests pass a fake).
+ * Every tool keeps an inputSchema (z.object({}) when empty): in MCP SDK v2 the callback receives (args, ctx) only
+ * when inputSchema is set; without it, ctx would arrive as the first argument.
+ */
 export function registerAll(
   server: { registerTool(name: string, config: ToolDefinition['config'], cb: (args: Record<string, unknown>, extra: unknown) => Promise<ToolResult>): unknown },
   defs: ToolDefinition[],

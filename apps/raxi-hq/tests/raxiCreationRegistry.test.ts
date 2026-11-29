@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { toolDefinitions, registerAll, SERVER_INSTRUCTIONS } from '../../../supabase/functions/raxi-creation/registry';
+import { toolDefinitions, registerAll, lazyTools, SERVER_INSTRUCTIONS } from '../../../supabase/functions/raxi-creation/registry';
 import type { ToolResult } from '../../../supabase/functions/raxi-creation/tools';
 
 const UUID = '10000000-0000-4000-8000-000000000001';
@@ -16,7 +16,7 @@ test('mcp registry: exactly the 5 read-only tools, with Spanish descriptions and
     assert.equal(d.config.annotations.readOnlyHint, true, d.name);
     assert.equal(d.config.annotations.destructiveHint, false, d.name);
     assert.ok(d.config.description.length > 20, d.name);
-    assert.match(d.config.description, /[áéíóúñ]|\b(de|la|las|los|del)\b/, `${d.name} description is Spanish`);
+    assert.match(d.config.description, /^(Lista|Devuelve|Muestra) /, `${d.name} description starts with a Spanish verb`);
   }
   assert.equal(SERVER_INSTRUCTIONS, 'Raxi HQ (staging). Solo lectura y solo contenido público.');
 });
@@ -62,8 +62,27 @@ test('mcp index: wiring keeps the security decisions (source check)', () => {
   assert.match(src, /registerAll\(/);
   assert.match(src, /SERVER_INSTRUCTIONS/);
   assert.match(src, /\.eq\('owner_user_id', /, 'workspace is resolved for the verified user');
+  assert.match(src, /lazyTools\(/, 'user and workspace are resolved only when a tool runs');
+  assert.doesNotMatch(src, /Response\.json/, 'no bare HTTP errors before the MCP handler');
   assert.doesNotMatch(src, /whoami/, 'the proof-of-life tool is gone');
   assert.doesNotMatch(src, /console\.(log|error)\([^)]*(token|key|KEY)/, 'no secrets are logged');
   const config = readFileSync(join(process.cwd(), '../../supabase/config.toml'), 'utf8');
   assert.match(config, /\[functions\.raxi-creation\]\s*\n(#[^\n]*\n)*verify_jwt = false/);
+});
+
+test('mcp lazyTools: resolves once, only when a tool runs; refusal or failure becomes a tool error', async () => {
+  let resolves = 0;
+  const ok: ToolResult = { content: [{ type: 'text', text: 'ok' }] };
+  const real = { personajes: async () => ok, identidad: async () => ok, fotos: async () => ok, ver_foto: async () => ok, presupuesto: async () => ok };
+  const lazy = lazyTools(async () => { resolves += 1; return real; });
+  assert.equal(resolves, 0, 'nothing is resolved before a tool call (initialize, tools/list)');
+  assert.equal(await lazy.personajes(), ok);
+  assert.equal(await lazy.fotos({}), ok);
+  assert.equal(resolves, 1, 'resolved once per request');
+  const refused = lazyTools(async () => 'No tienes acceso a Raxi HQ.');
+  assert.deepEqual(await refused.presupuesto(), { content: [{ type: 'text', text: 'No tienes acceso a Raxi HQ.' }], isError: true });
+  const broken = lazyTools(async () => { throw new Error('secret db detail'); });
+  const r = await broken.ver_foto({ id: UUID });
+  assert.equal(r.isError, true);
+  assert.doesNotMatch(JSON.stringify(r), /secret db detail/);
 });

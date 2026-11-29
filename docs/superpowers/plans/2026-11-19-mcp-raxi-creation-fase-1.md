@@ -146,6 +146,8 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - Cada herramienta lleva `readOnlyHint: true`, `destructiveHint: false` y `openWorldHint: false`. `z.object` descarta las claves que no conoce, así que un cliente no puede colar una ruta de Storage.
   - `index.ts` verifica al usuario (no anónimo) y resuelve su workspace con el cliente RLS: sin workspace responde 403. Luego registra las 5 herramientas. Versiones fijadas: `npm:zod@4.3.6` y `npm:imagescript@1.3.1`.
   - **Sin prueba de humo local:** en este equipo no hay Supabase CLI ni Deno. La comprobación real va en la Tarea 7.
+  - Tras la revisión: el usuario y el workspace se resuelven solo cuando se llama a una herramienta (`lazyTools`), no en `initialize` ni en `tools/list`. Si se niega el acceso, la respuesta es un error de herramienta en español, nunca un HTTP suelto. `(owner_user_id, slug)` es único en staging.
+  - **Comprobar en la Tarea 7:** que ImageScript (WASM, CommonJS) carga en Deno; que `tools/list` convierte bien los esquemas de zod; que `tools/call` sin `arguments` funciona con `z.object({})`; y que la variable `SUPABASE_SERVICE_ROLE_KEY` existe en el runtime.
 
 ### Tarea 6 — Página de consentimiento en Raxi HQ
 - [ ] Crear la ruta `/oauth/consent` en `apps/raxi-hq` y un componente `src/auth/OAuthConsentPage.tsx`.
