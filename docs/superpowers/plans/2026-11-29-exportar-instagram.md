@@ -259,14 +259,23 @@ export function InstagramExportDialog(props: { client: SupabaseClient; asset: Me
 - [ ] **Paso 6:** commit `feat(multimedia): Exportar para Instagram con recorte en la cara y enlace firmado`.
 
 ### Task 6: Staging y prueba real (Luis + Claude)
-- [ ] **Pedir la autorización de Luis** para desplegar `instagram-export` en staging. Enviar `index.ts` y `handler.ts`, y verificar que la versión desplegada coincide con el repo.
-- [ ] **Comprobar con `curl`:**
+- [x] **Pedir la autorización de Luis** para desplegar `instagram-export` en staging. Enviar `index.ts` y `handler.ts`, y verificar que la versión desplegada coincide con el repo.
+- [x] **Comprobar con `curl`:**
   - sin token → 401;
   - `OPTIONS` → 204.
-- [ ] **Publicar la rama en el preview de Vercel** `raxi-hq-staging` y, con Luis, en el teléfono:
+- [x] **Publicar la rama en el preview de Vercel** `raxi-hq-staging` y, con Luis, en el teléfono:
   - exportar una foto pública 1152×2048 sin campaña en 4:5 y comprobar que la cara queda completa;
   - comprobar que el enlace devuelve `Content-Type: image/jpeg` y pesa menos de 8 MB, y que el original no cambió;
   - comprobar que una foto NSFW no muestra el botón.
+
+**Resultados (29/11/2026, Luis en Chrome de Android, preview `raxi-hq-staging-7s6w00468`):**
+- `instagram-export` v1 en staging, `verify_jwt` activo; código desplegado = repo. `curl`: sin token 401, token falso 401, `OPTIONS` 204.
+- Foto pública de Vesper (original `e4cbcc55416d…`, 3,1 MB, sin campaña) en 4:5: se detectó la cara y el recorte quedó en 1344×1680 desde arriba (cara alta, recorte pegado al borde). Variante `OTHER`, `image/jpeg`, 248 553 bytes, `content_level` PUBLIC.
+- El enlace abre solo el JPEG; la variante aparece en «Variantes para Instagram»; el original no cambió (mismo SHA-256 y `updated_at`).
+- Un evento `INSTAGRAM_LINK_CREATED`, sin URL en `details`.
+- Una foto NSFW no muestra el botón.
+- Pendiente: Safari (iPhone) sin probar; comprobación de caducidad; prueba con Composio.
+- Nota: un enlace de 24 h caduca a las 24 h, así que «24 h después sigue abriendo» se comprueba poco antes de caducar (~23 h) y, pasada la hora, que ya no abre.
 - [ ] **24 h después:** el enlace sigue abriendo.
 - [ ] **Prueba con Composio, solo con el visto bueno de Luis en ese momento:** `INSTAGRAM_POST_IG_USER_MEDIA` con la URL crea un contenedor que llega a `FINISHED`, **sin llamar a `media_publish`**.
 - [ ] **Anotar los resultados** en este plan y marcar los criterios de aceptación del diseño.
