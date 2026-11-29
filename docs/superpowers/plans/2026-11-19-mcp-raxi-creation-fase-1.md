@@ -72,15 +72,22 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
 ## Tareas
 
 ### Tarea 0 — Requisitos en el panel de Supabase (Luis, con Claude guiando)
-- [ ] Revisar en *Project Settings → JWT Keys* si staging usa claves asimétricas. Anotar el resultado aquí.
-- [ ] Revisar en *Authentication → URL Configuration* el Site URL y las Redirect URLs actuales. Anotarlos aquí.
-- [ ] Si los dos puntos anteriores están bien, activar en *Authentication → OAuth Server* el servidor OAuth 2.1 y el registro dinámico de clientes, con la ruta de autorización `/oauth/consent`.
+- [x] Revisar en *Project Settings → JWT Keys* si staging usa claves asimétricas.
+  - **Resultado (2026-11-22):** la clave actual es ECC P-256 (ES256), `5751cba8…`. La HS256 `11bc1eeb…` queda como «Previous». No hubo que rotar.
+- [x] Revisar en *Authentication → URL Configuration* el Site URL y las Redirect URLs actuales.
+  - **Resultado:** el Site URL estaba en `http://localhost:3000` y no había Redirect URLs.
+  - Luis aprobó el cambio (2026-11-22). Quedó así:
+    - **Site URL:** `https://raxi-hq-staging.vercel.app`.
+    - **Redirect URLs:** `https://raxi-hq-staging.vercel.app/**`, `https://raxi-hq-staging-*-xlordzocox-cybers-projects.vercel.app/**` y `http://localhost:5173/**`.
+- [x] Si los dos puntos anteriores están bien, activar en *Authentication → OAuth Server* el servidor OAuth 2.1 y el registro dinámico de clientes, con la ruta de autorización `/oauth/consent`.
+  - **Hecho (2026-11-26).** Luis aceptó el aviso de riesgo del registro dinámico.
+  - **Verificado:** `/.well-known/oauth-authorization-server/auth/v1` responde 200 e incluye `registration_endpoint`.
 - [ ] Si algo no cuadra, **parar** y presentarle opciones a Luis. No se rota ninguna clave ni se cambia el Site URL sin su visto bueno explícito.
 
 ### Tarea 1 — Configuración en el repo
-- [ ] `supabase/config.toml`: añadir `[functions.raxi-creation]` con `verify_jwt = false` y un comentario que explique que la función verifica el token ella misma.
-- [ ] `supabase/config.toml`: añadir `[auth.oauth_server]` con `enabled = true`, `authorization_url_path = "/oauth/consent"` y `allow_dynamic_registration = true`.
-- [ ] Commit propio.
+- [x] `supabase/config.toml`: añadir `[functions.raxi-creation]` con `verify_jwt = false` y un comentario que explique que la función verifica el token ella misma.
+- [x] `supabase/config.toml`: añadir `[auth.oauth_server]` con `enabled = true`, `authorization_url_path = "/oauth/consent"` y `allow_dynamic_registration = true`.
+- [x] Commit propio.
 
 ### Tarea 2 — Esqueleto que se despliega (prueba de vida)
 - [ ] Crear `supabase/functions/raxi-creation/index.ts` con la cadena `pipeline([withOAuthProtectedResource(), withSupabase({ auth: 'user' })], handler)` y una sola herramienta, `whoami`, que devuelve el id del usuario.
