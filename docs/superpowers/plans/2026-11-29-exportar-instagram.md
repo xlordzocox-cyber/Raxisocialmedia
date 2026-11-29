@@ -198,11 +198,12 @@ export function createFaceDetector(load?: () => Promise<FaceApi>): DetectFace; /
   - `load` se llama una sola vez aunque se detecte dos veces.
 - [ ] **Paso 2:** ejecutarlas → FALLA.
 - [ ] **Paso 3:** implementar `faceDetector.ts` y `copy-mediapipe.mjs`. El script copia `node_modules/@mediapipe/tasks-vision/wasm/*` a `public/mediapipe/wasm/`. El `.wasm` pesa unos 14.7 MB y **no se sube al repo**.
-- [ ] **Paso 4: el modelo.** `blaze_face_short_range.tflite` no viene en el paquete npm.
+- [x] **Paso 4: el modelo.** `blaze_face_short_range.tflite` no viene en el paquete npm.
   - **Pedir a Luis el visto bueno para descargarlo** desde la URL oficial de MediaPipe, con versión fija y no `latest`.
   - Indicarle el tamaño y anotar su sha256 en este plan.
   - Guardarlo en `apps/raxi-hq/public/mediapipe/`, donde sí se sube al repo.
-- [ ] **Paso 5:** `npm install`, typecheck y pruebas → PASA. `npm run build` termina, y en `dist/mediapipe/` están el `.wasm` y el modelo.
+  - Registro: URL `https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite` (versión fija `float16/1`), 229746 bytes, sha256 `b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f`, descarga aprobada por Luis el 2026-11-29.
+- [x] **Paso 5:** `npm install`, typecheck y pruebas → PASA. `npm run build` termina, y en `dist/mediapipe/` están el `.wasm` y el modelo.
 - [ ] **Paso 6:** commit `feat(instagram): detector de caras de MediaPipe con carga perezosa y alojado en la app`.
 
 ### Task 5: Diálogo «Exportar para Instagram» en el Archivo

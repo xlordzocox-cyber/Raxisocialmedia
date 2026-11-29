@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_FOCUS, IG_FORMATS, TTL_SECONDS, cropBoxFor, encodeUnderLimit, focusFromFace, moveBox, outputSize } from '../src/instagram/exportModel';
+import { createFaceDetector, type FaceApi } from '../src/instagram/faceDetector';
 
 const MB = 1024 * 1024;
 const fake = (bytes: number) => new Blob([new Uint8Array(bytes)]);
@@ -54,4 +55,34 @@ test('encodeUnderLimit baja la calidad hasta caber', async () => {
 
 test('encodeUnderLimit rechaza too_big', async () => {
   await assert.rejects(() => encodeUnderLimit(async () => fake(9 * MB)), { message: 'too_big' });
+});
+
+const img = {} as HTMLImageElement;
+const det = (score: number, originX: number) => ({ boundingBox: { originX, originY: 20.4, width: 100.6, height: 120 }, categories: [{ score }] });
+
+test('faceDetector devuelve null y no lanza si la carga falla, sin reintentar en bucle', async () => {
+  let calls = 0;
+  const detect = createFaceDetector(async () => { calls++; throw new Error('boom'); });
+  assert.equal(await detect(img), null);
+  assert.equal(await detect(img), null);
+  assert.equal(calls, 1);
+});
+
+test('faceDetector elige la cara de mayor puntuación y redondea', async () => {
+  const api: FaceApi = { detect: () => ({ detections: [det(0.6, 10), det(0.9, 300.4)] }) };
+  assert.deepEqual(await createFaceDetector(async () => api)(img), { x: 300, y: 20, w: 101, h: 120 });
+});
+
+test('faceDetector carga una sola vez aunque se detecte dos veces', async () => {
+  let loads = 0;
+  const api: FaceApi = { detect: () => ({ detections: [det(0.9, 1)] }) };
+  const detect = createFaceDetector(async () => { loads++; return api; });
+  await Promise.all([detect(img), detect(img)]);
+  await detect(img);
+  assert.equal(loads, 1);
+});
+
+test('faceDetector devuelve null sin caras o si detect lanza', async () => {
+  assert.equal(await createFaceDetector(async () => ({ detect: () => ({ detections: [] }) }))(img), null);
+  assert.equal(await createFaceDetector(async () => ({ detect: () => { throw new Error('x'); } }))(img), null);
 });
