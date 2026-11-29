@@ -150,15 +150,21 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - **Comprobar en la Tarea 7:** que ImageScript (WASM, CommonJS) carga en Deno; que `tools/list` convierte bien los esquemas de zod; que `tools/call` sin `arguments` funciona con `z.object({})`; y que la variable `SUPABASE_SERVICE_ROLE_KEY` existe en el runtime.
 
 ### Tarea 6 — Página de consentimiento en Raxi HQ
-- [ ] Crear la ruta `/oauth/consent` en `apps/raxi-hq` y un componente `src/auth/OAuthConsentPage.tsx`.
+- [x] Crear la ruta `/oauth/consent` en `apps/raxi-hq` y un componente `src/auth/OAuthConsentPage.tsx`.
   - Sin sesión: enviar a inicio de sesión y volver después con el mismo `authorization_id`.
   - Con sesión: llamar a `getAuthorizationDetails`. Si devuelve `redirect_url`, redirigir sin preguntar.
   - Si devuelve detalles: mostrar el nombre del cliente, los permisos pedidos y una advertencia clara («Claude podrá ver tus personajes y fotos públicas»), con los botones **Aprobar** y **Rechazar**.
   - Al decidir, llamar a `approveAuthorization` o `denyAuthorization` y redirigir a la URL devuelta.
-- [ ] Pruebas con `react-test-renderer`: sin sesión, con detalles, con `redirect_url` y con error.
-- [ ] Estilo coherente con el rediseño «editorial de agencia».
-- [ ] `npm run typecheck` y `node scripts/test.mjs` en verde.
-- [ ] Commit.
+- [x] Pruebas con `react-test-renderer`: sin sesión, con detalles, con `redirect_url` y con error.
+- [x] Estilo coherente con el rediseño «editorial de agencia».
+- [x] `npm run typecheck` y `node scripts/test.mjs` en verde.
+- [x] Commit.
+  - **Hecho (2026-11-29):** `src/auth/OAuthConsentPage.tsx` y la ruta `/oauth/consent` detrás de `ProtectedRoute`, con 7 pruebas en `tests/oauthConsent.test.tsx`.
+  - Sin sesión, la ruta te manda al login y luego vuelve con el mismo `authorization_id`, porque `safeReturnPath` lo admite.
+  - Muestra el cliente, la cuenta, a qué dominio te devuelve y los permisos. El aviso dice: «Claude podrá ver tus personajes y fotos públicas. Solo lectura…».
+  - Aprobar y Rechazar usan `skipBrowserRedirect: true` y la página redirige ella misma, pero solo a URLs `http` o `https` (nunca `javascript:` ni `data:`).
+  - Los errores salen con `role="alert"` y nunca muestran el detalle del servidor. Usa la tarjeta `auth-card` del login, con tres clases nuevas en `global.css`.
+  - **Sin revisar a ojo en el navegador:** hace falta iniciar sesión. Se ve en la Tarea 7, en el preview.
 
 ### Tarea 7 — Despliegue en staging (requiere autorización de Luis)
 - [ ] Desplegar `raxi-creation` con **todos** sus archivos y verificar con `get_edge_function` contra el repo, igual que con `sheet-creator`.

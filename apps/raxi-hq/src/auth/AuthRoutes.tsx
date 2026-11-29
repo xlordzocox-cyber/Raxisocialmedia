@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { PasswordRecoverySignOutError } from './authStore';
+import { OAuthConsentPage } from './OAuthConsentPage';
 
 const Office = lazy(() => import('../App'));
 const Fototeca = lazy(() => import('../portfolio/FototecaRoute'));
@@ -141,6 +142,7 @@ export function AuthRoutes() {
       <Route path="/fototeca" element={<Suspense fallback={<Loading />}><Fototeca /></Suspense>} />
       <Route path="/multimedia" element={<Suspense fallback={<Loading />}><Multimedia /></Suspense>} />
       <Route path="/conexiones" element={<Suspense fallback={<Loading />}><Conexiones /></Suspense>} />
+      <Route path="/oauth/consent" element={<OAuthConsentPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes>;
