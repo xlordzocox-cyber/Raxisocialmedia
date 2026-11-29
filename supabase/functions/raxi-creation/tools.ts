@@ -95,7 +95,7 @@ export function createTools(deps: McpDeps) {
       const notFound = { result: fail(NOT_FOUND), details: { id: valid ? id : null, resultado: 'no_encontrada' } };
       if (!valid) return notFound;
       const row = await deps.take(id);
-      if (!row || row.level !== 'PUBLIC' || !row.objectPath || !row.objectPath.startsWith(`${deps.workspaceId}/`)) return notFound;
+      if (!row || row.level !== 'PUBLIC' || !row.objectPath || !row.objectPath.startsWith(`${deps.workspaceId}/`) || /(^|\/)\.\.?(\/|$)|\/\/|\\/.test(row.objectPath)) return notFound;
       const file = await deps.download(row.objectPath);
       if (!IMAGE_MIME.test(file.mimeType)) throw new ToolError('Esa foto no tiene un formato de imagen compatible.');
       if (file.bytes.length > MAX_IMAGE_BYTES) throw new ToolError('La foto es demasiado grande para mostrarla aquí.');

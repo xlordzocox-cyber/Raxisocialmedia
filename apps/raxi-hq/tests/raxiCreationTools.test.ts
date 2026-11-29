@@ -130,6 +130,11 @@ test('mcp ver_foto: a take whose stored path is outside the caller workspace is 
   const foreign = setup({ async take() { return take(7, 'PUBLIC', { objectPath: 'otro-ws/recreate/7.png' }); } });
   assert.equal(text(await foreign.tools.ver_foto({ id: UUID(7) })), NOT_FOUND);
   assert.deepEqual(foreign.downloads, []);
+  for (const objectPath of ['ws/../otro-ws/x.png', 'ws/./x.png', 'ws//x.png', 'ws/a\\..\\b.png']) {
+    const tricky = setup({ async take() { return take(8, 'PUBLIC', { objectPath }); } });
+    assert.equal(text(await tricky.tools.ver_foto({ id: UUID(8) })), NOT_FOUND);
+    assert.deepEqual(tricky.downloads, []);
+  }
 });
 
 test('mcp ver_foto: rejects non-image mime types and images over the size cap', async () => {

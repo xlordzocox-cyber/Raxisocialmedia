@@ -120,6 +120,8 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
     - `actor_kind = 'AGENT'` lo pone `deps.audit` (Tarea 4); `tools.ts` solo decide la acción y los detalles.
     - Si la auditoría falla, la herramienta falla con un error genérico y no entrega la imagen.
     - `fotos` filtra `PUBLIC` aunque `deps.takes` ya lo haga, como doble defensa.
+    - Tras la revisión: se auditan también las llamadas que fallan (`resultado: 'error'`), los valores del cliente se acotan (id solo si es UUID, texto a 64 caracteres), los textos de salida ocultan URLs y tokens, `ver_foto` exige `image/png|jpeg|webp`, hasta 5 MB y una ruta dentro de `${workspaceId}/` sin `..` ni `//`, e `identidad` no entrega el texto de un personaje sin versión bloqueada.
+    - **Para la Tarea 4:** las tomas reales pueden pasar de 5 MB; `deps.download` debe reducirlas (JPEG, 1024 px) antes de devolverlas. La prueba de toma ajena con RLS real va en la Tarea 4.
 
 ### Tarea 4 — `deps` reales
 - [ ] Crear `supabase/functions/raxi-creation/deps.ts`.
