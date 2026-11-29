@@ -138,10 +138,14 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - Tras la revisión: `deps.take` también filtra `PUBLIC` y `deps.download` repite la comprobación de ruta y de tamaño antes de leer. La sintaxis del embed de PostgREST (`raxi_recreations!inner(...)` y `.eq('raxi_recreations.level', 'PUBLIC')`) solo se ha comprobado leyéndola: PGlite prueba el SQL equivalente y RLS, no PostgREST. **Se valida con datos reales en la Tarea 8.**
 
 ### Tarea 5 — Registrar las herramientas en el servidor MCP
-- [ ] En `index.ts`, sustituir `whoami` por las 5 herramientas, con esquemas `zod`, descripciones en español y la anotación `readOnlyHint: true`.
-- [ ] `instructions` del servidor: «Raxi HQ (staging). Solo lectura y solo contenido público.»
-- [ ] Prueba de humo local con `supabase functions serve` si el entorno lo permite; si no, se pasa directamente a la Tarea 7.
-- [ ] Commit.
+- [x] En `index.ts`, sustituir `whoami` por las 5 herramientas, con esquemas `zod`, descripciones en español y la anotación `readOnlyHint: true`.
+- [x] `instructions` del servidor: «Raxi HQ (staging). Solo lectura y solo contenido público.»
+- [x] Prueba de humo local con `supabase functions serve` si el entorno lo permite; si no, se pasa directamente a la Tarea 7.
+- [x] Commit.
+  - **Hecho (2026-11-29):** las definiciones están en `registry.ts` (zod inyectado, `z.object(...)` como en la guía de Supabase), con 4 pruebas en `apps/raxi-hq/tests/raxiCreationRegistry.test.ts`.
+  - Cada herramienta lleva `readOnlyHint: true`, `destructiveHint: false` y `openWorldHint: false`. `z.object` descarta las claves que no conoce, así que un cliente no puede colar una ruta de Storage.
+  - `index.ts` verifica al usuario (no anónimo) y resuelve su workspace con el cliente RLS: sin workspace responde 403. Luego registra las 5 herramientas. Versiones fijadas: `npm:zod@4.3.6` y `npm:imagescript@1.3.1`.
+  - **Sin prueba de humo local:** en este equipo no hay Supabase CLI ni Deno. La comprobación real va en la Tarea 7.
 
 ### Tarea 6 — Página de consentimiento en Raxi HQ
 - [ ] Crear la ruta `/oauth/consent` en `apps/raxi-hq` y un componente `src/auth/OAuthConsentPage.tsx`.

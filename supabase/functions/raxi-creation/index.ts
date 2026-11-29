@@ -1,29 +1,42 @@
-// raxi-creation — Tarea 2: esqueleto de prueba de vida del servidor MCP (solo lectura).
-// Cadena según https://supabase.com/docs/guides/ai-tools/byo-mcp (consultado 2026-11-29):
-// withOAuthProtectedResource sirve el descubrimiento OAuth y el WWW-Authenticate de los 401;
-// withSupabase({ auth: 'user' }) verifica el token del usuario y entrega un cliente sujeto a RLS.
+// raxi-creation — read-only, PUBLIC-only MCP server over Raxi HQ (staging).
+// Chain per https://supabase.com/docs/guides/ai-tools/byo-mcp (consulted 2026-11-29):
+// withOAuthProtectedResource serves OAuth discovery and the WWW-Authenticate on 401s;
+// withSupabase({ auth: 'user' }) verifies the user's token and hands over a client scoped to them (RLS).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2.0.0';
 import { pipeline } from 'npm:@supabase/middleware@1';
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@1';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
+import { z } from 'npm:zod@4.3.6';
+import imagescript from 'npm:imagescript@1.3.1';
+import { createTools } from './tools.ts';
+import { makeMcpDeps, type QueryClient } from './deps.ts';
+import { createReducer, type ImageLib } from './image.ts';
+import { registerAll, SERVER_INSTRUCTIONS, toolDefinitions } from './registry.ts';
+
+// Service credential exists only in the managed Edge runtime; it is never returned or logged. It is used only for
+// the RLS-confirmed download, the month-spend RPC and the audit insert (see deps.ts).
+const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
+const reduce = createReducer(imagescript as unknown as ImageLib);
+const json = (status: number, error: string) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 
 Deno.serve(
   pipeline([withOAuthProtectedResource(), withSupabase({ auth: 'user' })], async (req: Request, { supabase }) => {
     const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1] ?? '';
+    const { data: who, error: whoError } = await supabase.auth.getUser(token);
+    if (whoError || !who.user || who.user.is_anonymous) return json(401, 'Sesión no válida.');
+    const userId = who.user.id;
+    const { data: wsRow, error: wsError } = await supabase.from('raxi_workspaces').select('id').eq('owner_user_id', userId).eq('slug', 'raxi-hq').maybeSingle();
+    if (wsError) return json(500, 'No se pudo leer el workspace.');
+    if (!wsRow) return json(403, 'No tienes acceso a Raxi HQ.');
+
+    const tools = createTools(makeMcpDeps({
+      user: supabase as unknown as QueryClient, server: service as unknown as QueryClient,
+      userId, workspaceId: wsRow.id as string, reduce,
+    }));
     const handler = createMcpHandler(() => {
-      const server = new McpServer(
-        { name: 'raxi-creation', version: '0.1.0' },
-        { instructions: 'Raxi HQ (staging). Solo lectura y solo contenido público.' },
-      );
-      server.registerTool(
-        'whoami',
-        { description: 'Devuelve el id del usuario de Raxi HQ que inició sesión.', annotations: { readOnlyHint: true } },
-        async () => {
-          const { data, error } = await supabase.auth.getUser(token);
-          if (error || !data.user) throw new Error('Sesión no válida.');
-          return { content: [{ type: 'text', text: data.user.id }] };
-        },
-      );
+      const server = new McpServer({ name: 'raxi-creation', version: '1.0.0' }, { instructions: SERVER_INSTRUCTIONS });
+      registerAll(server as never, toolDefinitions(z), tools);
       return server;
     });
     return handler.fetch(req);
