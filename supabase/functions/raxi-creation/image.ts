@@ -6,7 +6,7 @@
 
 export const MAX_SIDE = 1024;
 export const MAX_INPUT_BYTES = 20 * 1024 * 1024; // refuse before decoding anything unexpectedly large
-const MAX_PIXELS = 40_000_000; // ~160 MB as RGBA would blow the Edge memory limit
+const MAX_PIXELS = 16_000_000; // ~64 MB as RGBA; real takes are ~2.4 MP and the Edge memory limit is ~150 MB
 const JPEG_QUALITY = 82;
 
 interface DecodedImage { width: number; height: number; resize(w: number, h: number): unknown; encodeJPEG(quality?: number): Promise<Uint8Array> }
