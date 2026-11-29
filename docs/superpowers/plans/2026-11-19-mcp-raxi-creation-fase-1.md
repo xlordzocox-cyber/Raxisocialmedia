@@ -90,11 +90,15 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
 - [x] Commit propio.
 
 ### Tarea 2 — Esqueleto que se despliega (prueba de vida)
-- [ ] Crear `supabase/functions/raxi-creation/index.ts` con la cadena `pipeline([withOAuthProtectedResource(), withSupabase({ auth: 'user' })], handler)` y una sola herramienta, `whoami`, que devuelve el id del usuario.
-- [ ] Desplegar en staging (con autorización de Luis) y comprobar con `curl`:
+- [x] Crear `supabase/functions/raxi-creation/index.ts` con la cadena `pipeline([withOAuthProtectedResource(), withSupabase({ auth: 'user' })], handler)` y una sola herramienta, `whoami`, que devuelve el id del usuario.
+- [x] Desplegar en staging (con autorización de Luis) y comprobar con `curl`:
   - una llamada sin token responde 401 con `WWW-Authenticate`;
   - el documento de descubrimiento de recurso protegido responde.
-- [ ] Si el runtime rechaza los paquetes, parar y documentar el error.
+- [x] Si el runtime rechaza los paquetes, parar y documentar el error.
+  - **Resultado (2026-11-29, con autorización de Luis):** `raxi-creation` v1 ACTIVE en staging, `verify_jwt = false`; el código desplegado coincide con el repo (`aa869bb`). El runtime cargó `@modelcontextprotocol/server@^2`, `@supabase/middleware@1` y `@supabase/server@1` sin errores.
+  - `POST` sin token → 401 con `WWW-Authenticate: Bearer resource_metadata=".../functions/v1/raxi-creation/oauth-protected-resource"`; token falso → 401.
+  - `GET /functions/v1/raxi-creation/oauth-protected-resource` → 200 con `resource` y `authorization_servers: [".../auth/v1"]`.
+  - `whoami` con un token real queda para la Tarea 8 (hace falta el login OAuth de Luis).
 
 ### Tarea 3 — Lógica de herramientas, pura y probada (TDD)
 - [ ] Crear `supabase/functions/raxi-creation/tools.ts`. Las funciones reciben un objeto `deps` inyectable, igual que `sheet-creator/deps.ts`, para probarlas sin red.
