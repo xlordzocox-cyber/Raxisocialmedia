@@ -124,12 +124,17 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
     - **Para la Tarea 4:** las tomas reales pueden pasar de 5 MB; `deps.download` debe reducirlas (JPEG, 1024 px) antes de devolverlas. La prueba de toma ajena con RLS real va en la Tarea 4.
 
 ### Tarea 4 — `deps` reales
-- [ ] Crear `supabase/functions/raxi-creation/deps.ts`.
-- [ ] Lecturas con el cliente del usuario que entrega `withSupabase`, sujeto a RLS.
-- [ ] Descarga de `ver_foto` con un cliente de service role creado en el servidor, solo después de que la lectura con RLS confirme la toma.
+- [x] Crear `supabase/functions/raxi-creation/deps.ts`.
+- [x] Lecturas con el cliente del usuario que entrega `withSupabase`, sujeto a RLS.
+- [x] Descarga de `ver_foto` con un cliente de service role creado en el servidor, solo después de que la lectura con RLS confirme la toma.
 - [ ] Reducción de imagen: si el resultado supera el límite medido en el punto 3 de «Pendiente de verificar», convertir a JPEG de 1024 px como máximo por el lado largo. La librería se elige tras comprobar que funciona en Edge Functions; registrar aquí la elegida y por qué.
-- [ ] Pruebas de integración con PGlite, como en `sheet-creator`, para `fotos` y para el filtro `PUBLIC`.
-- [ ] Commit.
+- [x] Pruebas de integración con PGlite, como en `sheet-creator`, para `fotos` y para el filtro `PUBLIC`.
+- [x] Commit.
+  - **Hecho (2026-11-29):** `deps.ts` e `image.ts`, con 9 pruebas en `apps/raxi-hq/tests/raxiCreationDeps.test.ts`.
+  - **Lecturas:** todas con el cliente del usuario. `fotos` usa `raxi_recreations!inner(...)` con `level = 'PUBLIC'` y `workspace_id`. La prueba de PGlite carga las migraciones reales y demuestra que, sin filtro de workspace, RLS ya oculta las tomas de otro dueño, también pidiéndolas por id.
+  - **Service role, solo para:** descargar la ruta de una toma ya confirmada con RLS; `raxi_sheet_month_spend` con el usuario verificado como actor; e insertar en `raxi_audit_events` (`authenticated` solo tiene `SELECT` ahí), con `actor_kind = 'AGENT'`, `actor_user_id` y `resource_kind = 'MCP_TOOL'`.
+  - **Reducción de imagen:** si la toma pasa de 1 MiB, se convierte en JPEG (calidad 82) de 1024 px como máximo por el lado largo; si no, pasa tal cual. No se esperó a medir el límite de Claude: una vista de 1024 px basta para el QA y cabe con margen.
+  - **Librería: ImageScript 1.3.1** (MIT, publicada el 2025-06-01; https://www.npmjs.com/package/imagescript). Es JS/WASM puro y no necesita binarios nativos, así que debería cargar en el runtime de Edge. Se descartó la 4.x porque salió la semana pasada. Se descartó la transformación de imágenes de Supabase Storage porque depende del plan. Probada en Node con la misma versión. **Falta comprobar que carga en Edge**, en el despliegue de la Tarea 7.
 
 ### Tarea 5 — Registrar las herramientas en el servidor MCP
 - [ ] En `index.ts`, sustituir `whoami` por las 5 herramientas, con esquemas `zod`, descripciones en español y la anotación `readOnlyHint: true`.
