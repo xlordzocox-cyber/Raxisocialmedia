@@ -15,3 +15,17 @@ verify_jwt = true
 
 [functions.sheet-creator]
 verify_jwt = true
+
+# MCP raxi-creation (Fase 1, solo lectura). verify_jwt = false porque la función
+# verifica ella misma el token OAuth del usuario con @supabase/server
+# (withOAuthProtectedResource + withSupabase({ auth: 'user' })).
+[functions.raxi-creation]
+verify_jwt = false
+
+# Servidor OAuth 2.1 de Supabase Auth, para que claude.ai conecte el MCP.
+# En staging se activó desde el panel (2026-11-26); esto lo refleja en local.
+# https://supabase.com/docs/guides/auth/oauth-server/getting-started
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
