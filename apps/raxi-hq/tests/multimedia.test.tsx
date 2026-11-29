@@ -258,3 +258,55 @@ test('Instagram variants: list format and date; «Nuevo enlace» asks the TTL an
   assert.ok(button(r, 'Copiar enlace'));
   act(() => r.unmount());
 });
+
+test('Instagram variants: switching between two public photos shows only the current photo’s variants (no stale sections)', async () => {
+  const rows = [...assets, variant('v1', 'a2', '2026-11-17T10:00:00Z'), variant('v7', 'a1', '2026-11-18T10:00:00Z', { metadata: { purpose: 'instagram', format: '1:1', content_level: 'PUBLIC', character_id: 'vesper-corvus' } })];
+  const client = {
+    rpc: async () => ({ data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null }),
+    from: (name: string) => ({ select: () => ({ eq: async () => ({ data: name === 'raxi_assets' ? rows : name === 'raxi_portfolio_items' ? items : collections, error: null }) }) }),
+    storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: 'https://signed.example/' + p })), error: null }) }) },
+    functions: { invoke: async () => ({ data: null, error: null }) },
+  } as unknown as SupabaseClient;
+  const errors: string[] = [];
+  const prevError = console.error;
+  console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')); };
+  try {
+    const r = await renderIg(client, igDeps(null).deps);
+    await openPhoto(r, '2');
+    await openPhoto(r, '1');
+    const sections = r.root.findAll((n) => n.type === 'section' && n.props['aria-label'] === 'Variantes para Instagram');
+    assert.equal(sections.length, 1, 'exactly one variants section');
+    const strings = (n: (typeof sections)[number]): string => n.children.map((c) => (typeof c === 'string' ? c : strings(c))).join(' ');
+    const sectionText = strings(sections[0]);
+    assert.match(sectionText, /1:1/);
+    assert.doesNotMatch(sectionText, /4:5/, 'A’s variant is not listed');
+    assert.equal(r.root.findAll((n) => n.type === 'button' && [n.props.children].flat().join('') === 'Nuevo enlace').length, 1, 'only B’s variant');
+    act(() => r.unmount());
+  } finally { console.error = prevError; }
+  assert.ok(!errors.some((e) => /same key/i.test(e)), 'no duplicate-key error: ' + errors.join('\n'));
+});
+
+test('loadMultimedia selects parent_asset_id from raxi_assets', async () => {
+  const { loadMultimedia } = await import('../src/portfolio/MultimediaPage');
+  const selects: Record<string, string> = {};
+  const client = {
+    rpc: async () => ({ data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null }),
+    from: (name: string) => ({ select: (cols: string) => { selects[name] = cols; return { eq: async () => ({ data: name === 'raxi_assets' ? igRows : name === 'raxi_portfolio_items' ? items : collections, error: null }) }; } }),
+  } as unknown as SupabaseClient;
+  const view = await loadMultimedia(client, owner);
+  assert.ok(selects.raxi_assets.split(',').includes('parent_asset_id'), selects.raxi_assets);
+  assert.deepEqual(view.variants.a2.map((v) => v.id), ['v1']);
+});
+
+test('Instagram export: in 4:5 a face centred at y≈1200 centres the crop (y = 480), not the top edge', async () => {
+  const { client, invokes } = igClient();
+  const r = await renderIg(client, igDeps({ x: 476, y: 1100, w: 200, h: 200 }).deps);
+  await openPhoto(r, '2');
+  await act(async () => { button(r, 'Exportar para Instagram').props.onClick(); await tick(); });
+  await act(async () => { button(r, 'Exportar y crear enlace').props.onClick(); await tick(); });
+  const body = invokes[0][1];
+  assert.deepEqual([body.get('format'), body.get('face')], ['4:5', '1']);
+  // centre 1200 − 1440/2 = 480
+  assert.deepEqual(JSON.parse(String(body.get('crop'))), { x: 0, y: 480, w: 1152, h: 1440 });
+  act(() => r.unmount());
+});

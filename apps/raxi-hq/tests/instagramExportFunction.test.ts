@@ -211,7 +211,7 @@ test('instagram-export link: válido → 200 con sign(path, ttl) y auditoría', 
   assert.ok(x.calls.includes(`sign:${variant().objectPath}:259200`));
   assert.ok(!x.calls.some((c) => c.startsWith('upload') || c === 'register'));
   assert.deepEqual(x.audits, [{ workspaceId: ws, userId: owner, assetId: variantId, details: { ttl_seconds: 259200, format: '4:5', parent_asset_id: parentId, reused: true } }]);
-  assert.ok(!JSON.stringify(x.audits).includes('secret-token'));
+  assert.ok(!JSON.stringify(x.audits).includes('secret-token') && !JSON.stringify(x.audits).includes('http'), 'la auditoría no guarda la URL');
 });
 
 test('instagram-export link: el nivel se lee del original, no de la copia de la variante', async () => {

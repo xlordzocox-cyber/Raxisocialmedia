@@ -98,8 +98,8 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
           {/* Instagram is public: only PUBLIC photos; unclassified ones say why; NSFW/EXPLICIT show nothing (the server also refuses). */}
           {current.level === 'PUBLIC' && <button type="button" disabled={!urls[current.objectPath]} onClick={() => setExportFor(current.id)}>Exportar para Instagram</button>}
           {!current.level && <p className="foto-meta">Clasifica su nivel para exportarla</p>}
-          {current.level === 'PUBLIC' && <InstagramVariants key={current.id} client={client} variants={state.view.variants[current.id] ?? []} />}
-          {current.level === 'PUBLIC' && urls[current.objectPath] && <InstagramExportDialog key={current.id} client={client} asset={current} imageUrl={urls[current.objectPath]}
+          {current.level === 'PUBLIC' && <InstagramVariants key={`igv-${current.id}`} client={client} variants={state.view.variants[current.id] ?? []} />}
+          {current.level === 'PUBLIC' && urls[current.objectPath] && <InstagramExportDialog key={`igd-${current.id}`} client={client} asset={current} imageUrl={urls[current.objectPath]}
             open={exportFor === current.id} onClose={() => setExportFor(undefined)} onExported={() => void reload()} {...instagram} />}
           <button type="button" onClick={() => setFocus(undefined)}>Cerrar</button>
         </div>
