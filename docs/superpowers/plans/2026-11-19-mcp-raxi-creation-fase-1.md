@@ -101,8 +101,8 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - `whoami` con un token real queda para la Tarea 8 (hace falta el login OAuth de Luis).
 
 ### Tarea 3 — Lógica de herramientas, pura y probada (TDD)
-- [ ] Crear `supabase/functions/raxi-creation/tools.ts`. Las funciones reciben un objeto `deps` inyectable, igual que `sheet-creator/deps.ts`, para probarlas sin red.
-- [ ] Escribir las pruebas `supabase/functions/raxi-creation/tools.test.ts`, en rojo primero, con `deps` simulados:
+- [x] Crear `supabase/functions/raxi-creation/tools.ts`. Las funciones reciben un objeto `deps` inyectable, igual que `sheet-creator/deps.ts`, para probarlas sin red.
+- [x] Escribir las pruebas `supabase/functions/raxi-creation/tools.test.ts`, en rojo primero, con `deps` simulados:
   1. `personajes` lista solo los personajes del workspace con su versión bloqueada, o «sin identidad bloqueada».
   2. `identidad` devuelve el `fixed_prompt` vigente. Rechaza un personaje que no exista o no sea del usuario.
   3. `fotos` devuelve solo tomas de recreaciones con `level = 'PUBLIC'`. Una toma `NSFW` o `EXPLICIT` nunca aparece, ni por filtro ni por id. Admite un límite de 1 a 20 (10 por defecto).
@@ -111,8 +111,15 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   6. `presupuesto` devuelve el gasto del mes (`raxi_sheet_month_spend`) y el tope de $10 en dólares, con 3 decimales.
   7. Cada llamada registra en `raxi_audit_events` la acción `MCP_<HERRAMIENTA>`, `actor_kind = 'AGENT'` y los argumentos resumidos, sin imágenes ni secretos.
   8. Ningún texto de salida contiene claves, tokens ni la URL firmada de Storage.
-- [ ] Implementar `tools.ts` hasta poner las pruebas en verde.
-- [ ] Commit.
+- [x] Implementar `tools.ts` hasta poner las pruebas en verde.
+- [x] Commit.
+  - **Hecho (2026-11-29):** 10 pruebas en `apps/raxi-hq/tests/raxiCreationTools.test.ts`, en rojo primero y luego en verde.
+  - **Decisiones:**
+    - Las pruebas viven en `apps/raxi-hq/tests/` y entran en `scripts/test.mjs`, como las de `sheet-creator`, porque ahí es donde corre la suite. No se crea `tools.test.ts` junto a la función.
+    - El tope está duplicado en `tools.ts` (`CAP_MILLS = 10_000`) para no importar desde otra función al desplegar. Una prueba fija que es igual al de `sheet-creator`.
+    - `actor_kind = 'AGENT'` lo pone `deps.audit` (Tarea 4); `tools.ts` solo decide la acción y los detalles.
+    - Si la auditoría falla, la herramienta falla con un error genérico y no entrega la imagen.
+    - `fotos` filtra `PUBLIC` aunque `deps.takes` ya lo haga, como doble defensa.
 
 ### Tarea 4 — `deps` reales
 - [ ] Crear `supabase/functions/raxi-creation/deps.ts`.
