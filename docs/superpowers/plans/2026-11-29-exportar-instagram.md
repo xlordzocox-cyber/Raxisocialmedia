@@ -53,11 +53,11 @@ Casos que el diseño implica y que ninguna otra prueba cubre. Cada uno tiene su 
 
 ---
 
-### Tarea 0: Rama y documentos
-- [ ] Crear `feat/instagram-export` desde `feat/v11-mcp`. Copiar ahí el diseño y este plan.
-- [ ] Commit: `docs(instagram): diseño y plan de Exportar para Instagram (F1 + F2)`.
+### Task 0: Rama y documentos
+- [x] Crear `feat/instagram-export` desde `feat/v11-mcp`. Copiar ahí el diseño y este plan.
+- [x] Commit: `docs(instagram): diseño y plan de Exportar para Instagram (F1 + F2)`.
 
-### Tarea 1: Modelo puro de recorte
+### Task 1: Modelo puro de recorte
 **Archivos:** crear `apps/raxi-hq/src/instagram/exportModel.ts` y `apps/raxi-hq/tests/instagramExport.test.ts`; añadir la prueba a `entries`.
 
 **Interfaces que produce:**
@@ -91,7 +91,7 @@ export async function encodeUnderLimit(encode: (q: number) => Promise<Blob>, max
 - [ ] **Paso 4:** `npm run typecheck` y `node scripts/test.mjs` → PASA.
 - [ ] **Paso 5:** commit `feat(instagram): modelo puro de recorte y codificación para Instagram`.
 
-### Tarea 2: Edge Function `instagram-export`
+### Task 2: Edge Function `instagram-export`
 **Archivos:**
 - crear `supabase/functions/instagram-export/handler.ts` (sin imports de Deno ni npm) e `index.ts`;
 - crear `apps/raxi-hq/tests/instagramExportFunction.test.ts` y añadirla a `entries`;
@@ -157,7 +157,7 @@ export function createExportHandler(deps: ExportDependencies): (req: Request) =>
 - [ ] **Paso 5:** typecheck y pruebas → PASA.
 - [ ] **Paso 6:** commit `feat(instagram): Edge Function instagram-export (variante, enlace firmado y auditoría)`.
 
-### Tarea 3: El Archivo agrupa las variantes
+### Task 3: El Archivo agrupa las variantes
 **Archivos:** modificar `apps/raxi-hq/src/portfolio/mediaModel.ts` y `apps/raxi-hq/tests/multimedia.test.tsx`.
 
 **Interfaces que produce:**
@@ -173,7 +173,7 @@ export function createExportHandler(deps: ExportDependencies): (req: Request) =>
 - [ ] **Paso 4:** typecheck y pruebas → PASA.
 - [ ] **Paso 5:** commit `feat(multimedia): las variantes de Instagram se agrupan bajo su original`.
 
-### Tarea 4: Detector de caras con carga perezosa
+### Task 4: Detector de caras con carga perezosa
 **Archivos:**
 - crear `apps/raxi-hq/src/instagram/faceDetector.ts` y `apps/raxi-hq/scripts/copy-mediapipe.mjs`;
 - en `package.json`:
@@ -205,7 +205,7 @@ export function createFaceDetector(load?: () => Promise<FaceApi>): DetectFace; /
 - [ ] **Paso 5:** `npm install`, typecheck y pruebas → PASA. `npm run build` termina, y en `dist/mediapipe/` están el `.wasm` y el modelo.
 - [ ] **Paso 6:** commit `feat(instagram): detector de caras de MediaPipe con carga perezosa y alojado en la app`.
 
-### Tarea 5: Diálogo «Exportar para Instagram» en el Archivo
+### Task 5: Diálogo «Exportar para Instagram» en el Archivo
 **Archivos:**
 - crear `apps/raxi-hq/src/instagram/InstagramExportDialog.tsx` y `apps/raxi-hq/src/instagram/renderJpeg.ts`;
 - modificar `apps/raxi-hq/src/portfolio/MultimediaPage.tsx` y `apps/raxi-hq/src/portfolio/fototeca.css`;
@@ -257,7 +257,7 @@ export function InstagramExportDialog(props: { client: SupabaseClient; asset: Me
 - [ ] **Paso 5:** typecheck y pruebas → PASA. `npm run build` → OK.
 - [ ] **Paso 6:** commit `feat(multimedia): Exportar para Instagram con recorte en la cara y enlace firmado`.
 
-### Tarea 6: Staging y prueba real (Luis + Claude)
+### Task 6: Staging y prueba real (Luis + Claude)
 - [ ] **Pedir la autorización de Luis** para desplegar `instagram-export` en staging. Enviar `index.ts` y `handler.ts`, y verificar que la versión desplegada coincide con el repo.
 - [ ] **Comprobar con `curl`:**
   - sin token → 401;
