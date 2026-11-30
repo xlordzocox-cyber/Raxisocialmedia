@@ -190,6 +190,7 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - `presupuesto`.
 - [x] Prueba negativa: pedir una toma de nivel Fanvue debe devolver «No encontré esa foto».
 - [ ] Prueba de revocación: Luis revoca el acceso y la siguiente llamada falla con 401.
+  - **Resultado (2026-11-30):** Luis quitó el conector en claude.ai y las herramientas desaparecieron del lado de Claude. Pero en Supabase el permiso sigue vivo: `auth.oauth_consents` del cliente «Claude» tiene `revoked_at = null`, con los scopes `openid profile email phone offline_access`, y no hay ningún evento de revocación en los logs de Auth. Quitar el conector no revoca el permiso en el servidor: el token de refresco sigue sirviendo hasta que se revoque. **Falta una forma de revocar** (`supabase.auth.oauth.listGrants` y `revokeGrant` existen en supabase-js 2.118, pero Raxi HQ no tiene pantalla para eso). Lo decide Luis.
 - [x] Comprobar en `raxi_audit_events` que hay una fila por llamada.
   - **Resultado (2026-11-30, 00:10 UTC):**
     - Luis conectó el conector desde claude.ai. Un primer intento dio error en claude.ai sin llegar a Supabase; el siguiente funcionó.
