@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-mediapipe.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-mediapipe.mjs",
     "build": "node scripts/build-campaign-function.mjs --check && tsc -b && tsc -p ../../server/agent-runtime/tsconfig.json && tsc -p tsconfig.host.json && vite build",
     "build:campaign-function": "node scripts/build-campaign-function.mjs",
     "preview": "vite preview",
@@ -12,6 +14,10 @@
     "test": "node scripts/test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "@oddbird/popover-polyfill": "0.7.3",
     "@supabase/supabase-js": "2.118.0",
     "@vitejs/plugin-react": "^5.0.4",
     "pixi.js": "^7.4.3",
@@ -26,8 +32,10 @@
     "@types/react-dom": "^19.2.2",
     "@types/react-test-renderer": "19.1.0",
     "esbuild": "^0.28.2",
+    "imagescript": "1.3.1",
     "pg": "8.16.3",
     "react-test-renderer": "19.2.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "4.3.6"
   }
 }

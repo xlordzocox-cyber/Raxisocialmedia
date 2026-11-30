@@ -1,0 +1,137 @@
+.fototeca { min-height: 100vh; background: var(--bg); color: var(--ink); padding: 0 0 48px; }
+.foto-header { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.foto-header a { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); text-decoration: none; font-size: 13px; }
+.foto-collections { display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px; }
+.foto-collections button { display: grid; text-align: left; gap: 2px; min-width: 220px; padding: 10px 12px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 1px solid #263248; }
+.foto-collections button[aria-pressed='true'] { border-color: var(--accent); }
+.foto-collections span, .foto-hint, .foto-meta { color: var(--muted); font-size: 12px; }
+.foto-collection { padding: 0 12px; max-width: 980px; margin: 0 auto; }
+.foto-collection h2 { margin: 8px 0 4px; font-size: 20px; }
+.foto-collection header p { margin: 4px 0; font-size: 14px; line-height: 1.45; }
+.foto-progress { color: var(--accent); font-weight: 600; }
+.foto-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 8px; }
+.foto-tile { position: relative; aspect-ratio: 4 / 5; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 4px; background: #1b2436; cursor: pointer; }
+.foto-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-tile[aria-pressed='true'] { border-color: var(--accent); }
+.foto-tile.s-skipped { opacity: .35; }
+.foto-badge, .foto-flag, .foto-ok { position: absolute; font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; }
+.foto-badge { top: 4px; left: 4px; }
+.foto-flag { bottom: 4px; left: 4px; background: #b33a3a; }
+.foto-ok { top: 4px; right: 4px; background: #1f7a52; }
+.foto-missing { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 12px; }
+.foto-detail { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 16px; margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--panel); }
+.foto-detail-media img { width: 100%; border-radius: 10px; display: block; }
+.foto-detail-body { display: grid; gap: 8px; align-content: start; font-size: 14px; }
+.foto-detail-body h3 { margin: 0; font-size: 17px; }
+.foto-detail-body label { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.foto-caption { white-space: pre-wrap; font-family: inherit; margin: 0; padding: 10px; border-radius: 10px; background: #0d1422; font-size: 15px; line-height: 1.45; }
+.foto-detail-body button, .foto-download { min-height: 44px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.foto-download { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); border: 1px solid var(--accent); text-decoration: none; }
+.foto-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.foto-publish { display: grid; gap: 6px; }
+.foto-publish input { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid #263248; background: #0d1422; color: var(--ink); font-size: 15px; }
+@media (max-width: 720px) {
+  .foto-detail { grid-template-columns: 1fr; }
+  .foto-collections button { min-width: 180px; }
+}
+.foto-pack { margin: 12px 0; padding: 12px; border-radius: 12px; border: 1px solid rgba(127,227,255,.35); background: rgba(127,227,255,.06); display: grid; gap: 8px; }
+.foto-pack h3 { margin: 0; }
+.foto-reel-preview { width: 100%; max-width: 320px; aspect-ratio: 9 / 16; background: #000; border-radius: 10px; }
+.foto-carousel { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.foto-carousel p { margin: 0 0 6px; }
+.foto-framing-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 8px 0; }
+.foto-framing { display: grid; gap: 4px; }
+.foto-framing-preview { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: #000; }
+.foto-framing-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-framing-preview.is-full img:not(.foto-framing-bg) { position: relative; object-fit: contain; }
+.foto-framing-preview .foto-framing-bg { position: absolute; inset: 0; filter: blur(14px) brightness(.55); transform: scale(1.15); }
+.foto-framing-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.foto-framing-options button { padding: 4px; font-size: .78rem; }
+.foto-framing-options button[aria-pressed=true] { outline: 2px solid #7fe3ff; }
+.media-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
+.media-filters button { min-height: 36px; padding: 6px 12px; border-radius: 999px; background: var(--panel); color: var(--ink); border: 1px solid #263248; font-size: 13px; }
+.media-filters button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.media-day { margin: 16px 0 4px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.media-grid .foto-tile { aspect-ratio: 3 / 4; }
+.foto-header .hq-session-controls { display: flex; gap: 8px; }
+.media-sections { border-bottom: 1px solid #263248; padding-bottom: 8px; }
+.media-hidden-tab[aria-pressed='true'] { border-color: #b33a3a !important; color: #ff8a8a !important; }
+.media-blur img { filter: blur(18px); transform: scale(1.1); }
+.media-blur[aria-pressed='true'] img { filter: none; transform: none; }
+.fototeca { overflow-x: clip; max-width: 100vw; }
+.foto-header { flex-wrap: wrap; gap: 6px; }
+.foto-header .hq-session-controls { flex: 0 1 auto; flex-wrap: wrap; }
+.foto-detail > *, .foto-detail-body > * { min-width: 0; overflow-wrap: anywhere; }
+/* Exportar para Instagram: native modal <dialog> (top layer, inert page, Esc). */
+.ig-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--ink); }
+.ig-dialog[open] { display: grid; gap: 10px; }
+.ig-dialog:modal { overscroll-behavior: contain; }
+.ig-dialog::backdrop { background: rgba(0,0,0,.65); overflow: hidden; overscroll-behavior: contain; }
+.ig-dialog h1 { margin: 0; font-size: 18px; }
+.ig-dialog button { min-height: 44px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.ig-dialog .media-filters button { min-height: 36px; }
+.ig-body { display: grid; gap: 8px; }
+.ig-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ig-format { display: inline-flex; gap: 6px; align-items: center; }
+.ig-format button[aria-pressed='true'] { outline: 2px solid var(--accent); }
+.ig-preview { position: relative; overflow: hidden; width: 240px; margin: 0 auto; border-radius: 8px; background: var(--bg); touch-action: none; cursor: grab; }
+.ig-preview:active { cursor: grabbing; }
+.ig-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ig-preview img { position: absolute; top: 0; left: 0; max-width: none; user-select: none; pointer-events: none; }
+.ig-error { margin: 0; color: var(--status-danger); }
+.ig-result { display: grid; gap: 6px; }
+.ig-link { overflow-wrap: anywhere; color: var(--accent); }
+.ig-variants h4 { margin: 8px 0 4px; font-size: 14px; }
+.ig-variants ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* VIS-01: a photo still downloading is never painted half way; a neutral placeholder covers the tile until it loads. */
+.tile-placeholder { position: absolute; inset: 0; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 12px; }
+.foto-tile img.is-loading { opacity: 0; }
+.foto-tile img { transition: opacity 160ms var(--ease); }
+@media (prefers-reduced-motion: reduce) { .foto-tile img { transition: none; } }
+/* Deep link from Agencia (UX-01) */
+.foto-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.foto-back:hover { text-decoration: underline; }
+.foto-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.foto-link-notice { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-warn); border-radius: var(--radius-md); color: var(--ink); }
+.foto-detail { scroll-margin-top: var(--space-5); }
+/* Revisión con panel lateral (diseño 2026-11-30, VIS-06 / UX-07). Tokens only. */
+.foto-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3) var(--space-5); max-width: 1240px; margin: 0 auto var(--space-3); padding-inline: var(--space-4); }
+.foto-campaign { display: grid; gap: var(--space-1); flex: 1 1 320px; min-width: 0; color: var(--muted); font-size: var(--text-xs); }
+.foto-campaign select { min-height: 44px; max-width: 100%; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--text-sm); }
+.foto-views, .foto-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.foto-views button, .foto-filters button, .foto-inspector-nav button { min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.foto-filters button { border-radius: var(--radius-pill); font-weight: 500; }
+.foto-views button[aria-pressed='true'], .foto-filters button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.foto-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.foto-views button:focus-visible, .foto-filters button:focus-visible, .foto-inspector-nav button:focus-visible, .foto-campaign select:focus-visible, .foto-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.foto-inspector-nav button:disabled { opacity: 0.4; cursor: not-allowed; }
+.fototeca .foto-collection { max-width: 1240px; padding-inline: var(--space-4); display: grid; gap: var(--space-3); }
+.foto-workspace { display: grid; gap: var(--space-5); align-items: start; }
+.foto-collection.has-inspector .foto-workspace { grid-template-columns: minmax(0, 1fr) 380px; }
+.fototeca .foto-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); margin: 0; }
+.fototeca .foto-grid.is-single { grid-template-columns: minmax(0, 440px); }
+.fototeca .foto-tile { background: var(--surface-2); border-radius: var(--radius-sm); }
+.foto-tag { position: absolute; left: var(--space-1); bottom: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--ink); font-size: var(--text-xs); }
+.st-fix .foto-tag { color: var(--status-warn); }
+.st-approved .foto-tag { color: var(--status-ok); }
+.st-published .foto-tag { color: var(--accent); }
+.st-rejected img { opacity: 0.4; }
+.foto-inspector { position: sticky; top: var(--space-4); max-height: calc(100vh - var(--space-6)); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-md); }
+.foto-inspector .foto-detail, .foto-dialog .foto-detail { grid-template-columns: 1fr; margin-top: 0; }
+.foto-inspector .foto-detail-media img, .foto-dialog .foto-detail-media img { max-height: 60vh; object-fit: contain; background: var(--surface-2); }
+.foto-inspector-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.foto-inspector-close { margin-inline-start: auto; }
+.foto-inspector-title { margin: 0; font-size: var(--text-md); }
+.foto-tech summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
+.foto-tech p { overflow-wrap: anywhere; }
+.foto-dialog[open] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overscroll-behavior: contain; }
+.foto-dialog::backdrop { background: var(--bg); }
+/* Archivo: confirmación propia antes de «Ocultas» (UX-05). */
+.media-confirm[open] { max-width: min(92vw, 440px); padding: var(--space-5); border: 1px solid var(--status-danger); border-radius: var(--radius-md); background: var(--panel); color: var(--ink); }
+.media-confirm::backdrop { background: color-mix(in srgb, var(--bg) 80%, transparent); }
+.media-confirm h1 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.media-confirm p { margin: 0 0 var(--space-4); color: var(--muted); font-size: var(--text-sm); }
+.media-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.media-confirm-actions button { min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-sm); font: inherit; font-weight: 600; }
+.media-confirm-go { border-color: var(--status-danger); color: var(--status-danger); }
+.fototeca .media-grid .foto-tile { aspect-ratio: 3 / 4; }
