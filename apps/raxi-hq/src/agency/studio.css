@@ -2,14 +2,9 @@
    Presentation only: the PixiJS scene and every control keep their behavior. */
 .hq-command-shell { background: var(--bg); font-family: var(--font-ui); gap: var(--space-2); }
 
-.studio-header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2) var(--space-5);
-  min-height: 0; padding: var(--space-2) var(--space-4); background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
-.studio-header .hq-brand h1 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-xl); line-height: 1.1; }
-.studio-header .hq-brand h1 span { margin-left: var(--space-2); font-family: var(--font-ui); font-size: var(--text-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.studio-header .hq-brand p { font-size: var(--text-xs); color: var(--muted); }
-.studio-header .agency-nav { justify-self: center; }
-.studio-header .hq-session-controls button { min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font-size: var(--text-sm); }
-.studio-header .hq-session-controls button:hover, .studio-header .hq-session-controls button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+/* Shared agency header on top; the office shell fills the rest of the viewport (design 2026-11-30). */
+.studio-page { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+.studio-page > .hq-command-shell { height: auto; flex: 1 1 auto; min-height: 0; }
 
 .hq-fixed-office, .hq-work-panel, .hq-module-rail { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hq-office-caption { background: var(--panel); color: var(--ink); border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
@@ -19,7 +14,12 @@
 .hq-fixed-office .office-toolbar button, .hq-fixed-office .office-zone-nav button, .hq-fixed-office .office-roster-bridge button {
   background: transparent; color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
 .hq-fixed-office .office-zone-nav button[aria-pressed='true'] { background: var(--surface-2); border-color: var(--accent); color: var(--ink); }
-.hq-fixed-office .office-zone-nav button:focus-visible, .hq-module-rail button:focus-visible, .studio-header button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hq-fixed-office .office-zone-nav button:focus-visible, .hq-module-rail button:focus-visible, .studio-office-controls button:focus-visible, .studio-event-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.studio-office-controls { display: flex; gap: var(--space-2); margin-inline-start: auto; }
+.studio-office-controls button { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font-size: var(--text-xs); white-space: nowrap; }
+.studio-office-controls button:hover, .studio-office-controls button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+/* Optional shorter office: more room for the work area; the scene stays mounted and resizes with its host. */
+.hq-fixed-office.hq-fixed-office--compact { flex-basis: clamp(220px, 31dvh, 360px); }
 .hq-fixed-office .office-zone-status { background: var(--panel); color: var(--muted); }
 
 .hq-work-heading { border-bottom: 1px solid var(--border); padding: var(--space-3) var(--space-4); }
@@ -28,8 +28,13 @@
 .hq-module-rail button { background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--muted); }
 .hq-module-rail button[aria-pressed='true'] { background: var(--surface-2); border-color: var(--accent); color: var(--ink); box-shadow: none; }
 
+.studio-event-details { margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.studio-event-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--ink); font-size: var(--text-sm); }
+.studio-event-details dl { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; }
+.studio-event-details dt { color: var(--muted); font-size: var(--text-xs); }
+.studio-event-details dd { margin: 0; color: var(--ink); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
 @media (max-width: 760px) {
-  .studio-header { grid-template-columns: 1fr auto; }
-  .studio-header .agency-nav { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .studio-header .hq-brand p { display: none; }
+  .studio-office-controls { gap: var(--space-1); }
+  .studio-office-controls button { padding: 0 var(--space-2); }
 }

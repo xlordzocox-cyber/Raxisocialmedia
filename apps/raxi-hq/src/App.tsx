@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AgencyNav } from './agency/AgencyNav';
+import { AgencyHeader } from './agency/AgencyHeader';
+import { StudioActivity } from './studio/StudioActivity';
+import { useCompactOffice } from './studio/compactOffice';
 import './agency/studio.css';
 import { hqStore, useHQState } from './store/hqStore';
 import { OfficeScene } from './office/OfficeScene';
@@ -52,7 +54,7 @@ const DEMO_ENABLED = (import.meta.env as Record<string, string | undefined> | un
 export default function App({ ideaRepository = defaultIdeaRepository, campaignRepository = defaultCampaignRepository, showDemo = DEMO_ENABLED }: { ideaRepository?: (ownerId: string) => RealIdeaRepository; campaignRepository?: (ownerId: string) => CampaignRepository; showDemo?: boolean } = {}) {
   const state = useHQState();
   const modules: readonly { id: HQModule; label: string; mark: string }[] = showDemo ? hqModules : agencyModules;
-  const { user, signOut, getRealIdeaStore, getRealCampaignStore } = useAuth();
+  const { user, getRealIdeaStore, getRealCampaignStore } = useAuth();
   useLayoutEffect(() => {
     hqStore.setObservationScope(user ? { viewerId: user.id, project: OBSERVED_PROJECT } : undefined);
     return () => hqStore.setObservationScope(undefined);
@@ -73,6 +75,7 @@ export default function App({ ideaRepository = defaultIdeaRepository, campaignRe
   const [zoomPercent,setZoomPercent] = useState(100);
   const [focusedZone,setFocusedZone] = useState<ZoneId>();
   const [focusCritical,setFocusCritical] = useState(false);
+  const [compactOffice,toggleCompactOffice] = useCompactOffice();
   const [error, setError] = useState<string>();
   const [runtimeOffice,setRuntimeOffice] = useState<ScopedRuntimeSnapshot|null>(null);
   const [selectedRuntimeAgent,setSelectedRuntimeAgent] = useState<string>();
@@ -87,7 +90,6 @@ export default function App({ ideaRepository = defaultIdeaRepository, campaignRe
       return {owner:scope.owner,workspace:scope.workspace,hq};
     });
   },[campusMode,realIdeas,user?.id]);
-  useEffect(()=>{ if(typeof document!=='undefined')document.title='Raxi HQ · Estudio en vivo'; },[]);
   useEffect(()=>{
     // Keep runtime snapshots only for the current confirmed REAL workspace.
     setRuntimeOffice(previous=>campusMode==='REAL'&&previous&&
@@ -133,20 +135,18 @@ export default function App({ ideaRepository = defaultIdeaRepository, campaignRe
     if(usingRuntime){setSelectedRuntimeEvent(id);if(actorId)selectAndFocus(actorId);}
     else hqStore.selectEvent(id);
   };
-  return <main className="hq-command-shell">
-    <header className="hq-command-header studio-header">
-      <div className="hq-brand"><h1>Raxi HQ <span>Estudio en vivo</span></h1><p>{campusMode === 'DEMO' ? 'DEMO · personajes y estados ficticios' : 'REAL · tu workspace y eventos verificados de agentes'}</p></div>
-      <AgencyNav />
-      <div className="hq-session-controls" role="group" aria-label="Seleccionar Campus">
-        {showDemo && <button type="button" aria-pressed={campusMode === 'REAL'} onClick={() => { void hqStore.switchMode('LIVE_READ_ONLY'); setCampusMode('REAL'); }}>REAL</button>}
-        {showDemo && <button type="button" aria-pressed={campusMode === 'DEMO'} onClick={() => setCampusMode('DEMO')}>DEMO</button>}
-        <button type="button" onClick={() => { void signOut(); }}>Salir</button>
-      </div>
-    </header>
-    <section className="hq-fixed-office" aria-label="Oficina fija de Raxi HQ">
+  return <div className="studio-page">
+    <AgencyHeader section="Estudio en vivo" />
+    <main className="hq-command-shell">
+    <section className={`hq-fixed-office${compactOffice ? ' hq-fixed-office--compact' : ''}`} aria-label="Oficina fija de Raxi HQ">
       <div className="hq-office-caption">
         <strong>{officeState.mode === 'MOCK' ? 'Oficina · DEMO' : usingRuntime ? 'Oficina · Runtime verificado' : officeState.mode === 'HISTORICAL_REPLAY' ? 'Reproducción histórica' : 'Oficina · REAL'}</strong>
-        <span>{officeState.sourceHealth.source === 'runtime' ? 'Runtime IA' : officeState.sourceHealth.source === 'mock' ? 'MOCK · ficción' : 'Munder · solo lectura'} · {officeState.sourceHealth.connection}</span>
+        <span>{officeState.sourceHealth.source === 'runtime' ? 'Runtime IA' : officeState.sourceHealth.source === 'mock' ? 'MOCK · ficción' : 'Munder · solo lectura'} · {connectionLabel}</span>
+        <div className="studio-office-controls" role="group" aria-label="Controles de la oficina">
+          {showDemo && <button type="button" aria-pressed={campusMode === 'REAL'} onClick={() => { void hqStore.switchMode('LIVE_READ_ONLY'); setCampusMode('REAL'); }}>REAL</button>}
+          {showDemo && <button type="button" aria-pressed={campusMode === 'DEMO'} onClick={() => setCampusMode('DEMO')}>DEMO</button>}
+          <button type="button" aria-pressed={compactOffice} onClick={toggleCompactOffice}>Oficina compacta</button>
+        </div>
       </div>
       <section className="office"><div className="office-toolbar"><span className="office-help-desktop">Arrastra el suelo · rueda para zoom · click para inspeccionar</span><span className="office-help-mobile">Toca una sala para acercarte · arrastra para mover · usa +/− para zoom</span><div><button aria-label="Alejar cámara" onClick={()=>sceneRef.current?.zoom(0.85)}>−</button><output aria-label="Zoom de cámara">{zoomPercent}%</output><button aria-label="Acercar cámara" onClick={()=>sceneRef.current?.zoom(1.18)}>+</button><button aria-pressed={focusCritical} onClick={()=>sceneRef.current?.setCriticalEventFocus(!focusCritical)}>Seguir críticos</button><button onClick={()=>sceneRef.current?.resetCamera()}>Centrar</button></div></div><nav className="office-zone-nav" aria-label="Acercar cámara a departamentos"><button type="button" className="office-zone-home" onClick={()=>sceneRef.current?.resetCamera()} aria-pressed={!focusedZone}>Vista completa</button><div className="office-zone-scroll" role="group" aria-label="Elegir departamento">{zoneOrder.map(id=><button key={id} type="button" aria-pressed={focusedZone===id} onClick={()=>sceneRef.current?.focusZone(id)}>{zones[id].label}</button>)}</div></nav><p className="office-zone-status" role="status">{focusedZone ? `Vista cercana: ${zones[focusedZone].label} · sin activar agentes` : 'Vista completa · toca una sala para acercarte; arrastra para mover'}</p>{(campusMode==='DEMO'||agentView.agents.length===0)&&<div className="office-roster-bridge" role="group" aria-label="Explorar agentes sin ejecución real">{campusMode==='DEMO'?<><span>DEMO · personajes ficticios, sin ejecutar agentes reales.</span><button type="button" aria-label="Volver a Campus REAL" onClick={()=>{void hqStore.switchMode('LIVE_READ_ONLY');setCampusMode('REAL');}}>Volver a REAL</button></>:<><span>REAL · aún no hay agentes registrados en este workspace.</span>{showDemo&&<button type="button" aria-label="Ver agentes de demostración" onClick={()=>setCampusMode('DEMO')}>Ver agentes · DEMO</button>}</>}</div>}<div ref={host} className="canvas-host" />{hovered && <div className="hover-card"><b>{hovered.displayName}</b><span>{hovered.role}</span><span>{hovered.status} · {hovered.zone}</span><span>{hovered.securityState}</span></div>}{error && <p role="alert">{error}</p>}</section>
     </section>
@@ -169,7 +169,7 @@ export default function App({ ideaRepository = defaultIdeaRepository, campaignRe
             <HandoffTimeline state={officeState} view={agentView}/>
           </div>
           <div className="hq-module-content" hidden={activeModule !== 'activity'}>
-            <section className="events"><h2>{officeState.mode === 'MOCK' ? 'DEMO · simulación' : officeState.mode === 'HISTORICAL_REPLAY' ? 'HISTORICAL_REPLAY · eventos pasados' : 'Actividad LIVE'} · {officeState.events.length} eventos</h2>{officeState.mode === 'MOCK' ? <p>Aria, GitHub, Munder Difflin y Supermemory: stubs sin conexión ni escrituras.</p> : <p>Solo eventos recibidos de una fuente verificada. Sin conexión no se muestra actividad inventada.</p>}<div>{officeState.events.map((event) => <button key={event.id} aria-pressed={event.id === (usingRuntime?selectedRuntimeEvent:officeState.selectedEventId)} onClick={() => selectOfficeEvent(event.id,event.actorId)}>{officeState.mode === 'MOCK' ? <><b>{event.type}</b> {event.label.replaceAll('read-only','solo lectura')}</> : <><time dateTime={event.timestamp}>{event.timestamp}</time> · {getOwnAgent(officeState.agents,event.actorId)?.displayName ?? event.actorId ?? '—'} · <b>{event.type}</b> · {event.label} · {event.taskId ?? 'Tarea no observada'} · {event.source}</>}</button>)}</div></section>
+            <StudioActivity state={officeState} selectedId={usingRuntime?selectedRuntimeEvent:officeState.selectedEventId} onSelect={selectOfficeEvent}/>
             <AgentSignalsPanel state={officeState} scope={user?.id ?? ''} getState={()=>officeStateRef.current} onInspect={selectAndFocus}/>
           </div>
           <div className="hq-module-content" hidden={activeModule !== 'sources'}>
@@ -190,5 +190,6 @@ export default function App({ ideaRepository = defaultIdeaRepository, campaignRe
         </button>)}
       </nav>
     </div>
-  </main>;
+  </main>
+  </div>;
 }
