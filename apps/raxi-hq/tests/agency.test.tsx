@@ -49,20 +49,20 @@ const overview = () => buildAgency(buildPortfolio(ws, collections, items, assets
 
 test('agency model: what needs Luis, without inventing work', () => {
   const a = overview();
-  assert.deepEqual(a.pending.map((p) => [p.itemId, p.kind, p.collectionTitle]), [['i1', 'DECIDE', 'Una noche'], ['i2', 'FIX', 'Una noche']]);
-  assert.equal(a.pending[0].assetPath, `${ws}/a1/original.jpg`);
+  assert.deepEqual(a.pending.map((p) => [p.itemId, p.kind, p.collectionTitle]), [['i2', 'FIX', 'Una noche'], ['i1', 'DECIDE', 'Una noche']]);
+  assert.equal(a.pending[1].assetPath, `${ws}/a1/original.jpg`);
 });
 
 test('agency model: productions in progress exclude finished campaigns', () => {
   const a = overview();
-  assert.deepEqual(a.productions, [{ id: 'c1', title: 'Una noche', channel: 'INSTAGRAM', character: 'Vesper Corvus', total: 3, approved: 1, published: 0, blocked: 1 }]);
+  assert.deepEqual(a.productions, [{ id: 'c1', title: 'Una noche', channel: 'INSTAGRAM', character: 'Vesper Corvus', total: 3, approved: 1, published: 0, blocked: 1, stage: 'FIX' }]);
 });
 
 test('agency model: talent covers are public-only and newest first', () => {
   const a = overview();
   assert.deepEqual(a.talent, [
-    { id: 'raxi-vox', name: 'Raxi Vox', photos: 1, campaigns: 1, coverPath: null },
-    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 3, campaigns: 1, coverPath: `${ws}/a1/original.jpg` },
+    { id: 'raxi-vox', name: 'Raxi Vox', photos: 1, campaigns: 1, coverPath: null, portraitPath: null, identity: { status: 'NONE' } },
+    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 3, campaigns: 1, coverPath: `${ws}/a1/original.jpg`, portraitPath: `${ws}/a1/original.jpg`, identity: { status: 'NONE' } },
   ]);
 });
 
@@ -106,7 +106,54 @@ test('Agencia page: empty workspace says so instead of inventing content', async
 test('agency model: the talent roster is fixed, even when a model has no data yet', () => {
   const empty = buildAgency(buildPortfolio(ws, [], [], []), buildMedia(ws, [], [], []));
   assert.deepEqual(empty.talent, [
-    { id: 'raxi-vox', name: 'Raxi Vox', photos: 0, campaigns: 0, coverPath: null },
-    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 0, campaigns: 0, coverPath: null },
+    { id: 'raxi-vox', name: 'Raxi Vox', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, identity: { status: 'NONE' } },
+    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, identity: { status: 'NONE' } },
   ]);
+});
+
+// ---- Agencia y Talento (diseño 2026-11-29): cola ordenada, vista previa segura, etapas, retrato e identidad ----
+const ref = (id: string, character: string, level = 'PUBLIC', angle = 'FRONT') => ({
+  id, workspace_id: ws, kind: 'REFERENCE', object_path: `${ws}/references/${character}/${id}.jpg`, mime_type: 'image/jpeg', sha256: sha, byte_size: 1000,
+  external_asset_id: null, metadata: { character_id: character, angle, content_level: level }, created_at: '2026-11-17T10:00:00Z',
+});
+const idv = (character: string, v: number, status: string, refs: string[]) => ({
+  workspace_id: ws, character_id: character, version: v, identity_text: 'A woman with a calm look and dark hair.', marks: [], accessories: [],
+  reference_asset_ids: refs, status, updated_at: '2026-11-17T10:00:00Z', locked_at: status === 'LOCKED' ? '2026-11-17T11:00:00Z' : null,
+});
+
+test('agency model: QA fixes come before decisions; the preview is only a PUBLIC photo', () => {
+  const extra = [...assets, { ...asset(5, '2026-11-15T09:00:00Z', 'vesper-corvus', 'NSFW') }];
+  const its = [...items, item('i5', 'c1', 5, { asset_id: 'a5' })];
+  const a = buildAgency(buildPortfolio(ws, collections, its, extra), buildMedia(ws, extra, its, collections));
+  assert.deepEqual(a.pending.map((p) => [p.itemId, p.kind]), [['i2', 'FIX'], ['i1', 'DECIDE'], ['i5', 'DECIDE']]);
+  assert.equal(a.pending.find((p) => p.itemId === 'i1')!.previewPath, `${ws}/a1/original.jpg`);
+  assert.equal(a.pending.find((p) => p.itemId === 'i2')!.previewPath, null, 'NSFW photo: no preview');
+  assert.equal(a.pending.find((p) => p.itemId === 'i5')!.previewPath, null, 'NSFW photo: no preview');
+});
+
+test('agency model: production stage tells review, ready-to-publish and publishing apart', () => {
+  const its = (rows: Record<string, unknown>[]) => rows.map((r, n) => item('x' + n, 'c1', n + 1, { asset_id: 'a1', ...r }));
+  const stage = (rows: Record<string, unknown>[]) => buildAgency(buildPortfolio(ws, collections, its(rows), assets), buildMedia(ws, assets, its(rows), collections)).productions[0].stage;
+  const ok = { human_decision: 'APPROVED', status: 'READY' };
+  const pub = { human_decision: 'APPROVED', status: 'PUBLISHED', published_url: 'https://www.instagram.com/p/x/' };
+  assert.equal(stage([ok, ok, ok, ok]), 'READY', '4 of 4 approved, 0 published');
+  assert.equal(stage([ok, {}, ok, ok]), 'REVIEW');
+  assert.equal(stage([ok, { qa_status: 'NEEDS_FIX' }]), 'FIX');
+  assert.equal(stage([pub, ok]), 'PUBLISHING');
+  assert.equal(stage([pub, pub]), 'DONE');
+});
+
+test('agency model: portrait is the locked identity front reference, then the newest PUBLIC photo, never adult', () => {
+  const all = [...assets, ref('r1', 'vesper-corvus'), ref('r2', 'raxi-vox', 'NSFW'), ref('r3', 'raxi-vox')];
+  const versions = [idv('vesper-corvus', 2, 'LOCKED', ['r1']), idv('raxi-vox', 1, 'LOCKED', ['r2']), idv('raxi-vox', 2, 'DRAFT', ['r3'])];
+  const a = buildAgency(buildPortfolio(ws, collections, items, all), buildMedia(ws, all, items, collections), { workspaceId: ws, versions, assets: all });
+  const v = a.talent.find((t) => t.id === 'vesper-corvus')!;
+  const r = a.talent.find((t) => t.id === 'raxi-vox')!;
+  assert.equal(v.portraitPath, `${ws}/references/vesper-corvus/r1.jpg`);
+  assert.deepEqual(v.identity, { status: 'LOCKED', version: 2 });
+  assert.equal(r.portraitPath, null, 'adult reference and draft-only reference are not a portrait; no PUBLIC photo either');
+  assert.deepEqual(r.identity, { status: 'LOCKED', version: 1 });
+  const none = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections)).talent.find((t) => t.id === 'vesper-corvus')!;
+  assert.equal(none.portraitPath, `${ws}/a1/original.jpg`, 'falls back to the newest PUBLIC archive photo');
+  assert.deepEqual(none.identity, { status: 'NONE' });
 });

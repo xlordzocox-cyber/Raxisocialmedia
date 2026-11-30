@@ -1,6 +1,6 @@
 // Talento: pure, validated read model of one model's identity (references + versioned identity text).
 import { characterLabel } from '../portfolio/mediaModel';
-import { TALENT_ROSTER } from '../agency/agencyModel';
+import { TALENT_ROSTER } from './roster';
 
 export const ANGLES = ['FRONT', 'THREE_QUARTER', 'PROFILE', 'BODY_FRONT', 'BODY_SIDE', 'BODY_BACK', 'BACK', 'FULL_BODY', 'SHEET', 'SOURCE'] as const;
 export type Angle = (typeof ANGLES)[number];
