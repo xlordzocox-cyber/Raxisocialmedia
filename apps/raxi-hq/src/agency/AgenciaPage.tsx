@@ -1,16 +1,16 @@
+import { AgencyHeader } from './AgencyHeader';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
 import { buildPortfolio } from '../portfolio/portfolioModel';
 import { buildMedia } from '../portfolio/mediaModel';
-import { AgencyNav } from './AgencyNav';
 import { buildAgency, type AgencyView } from './agencyModel';
 import './agency.css';
 
 const BUCKET = 'raxi-hq-private';
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; view: AgencyView; urls: Record<string, string> };
-const CHANNEL_LABEL: Record<string, string> = { INSTAGRAM: 'Instagram', INSTAGRAM_STORY: 'Stories', TEASER: 'Teaser', FANVUE_FEED: 'FanView feed', FANVUE_CHAT: 'FanView chatting' };
+const CHANNEL_LABEL: Record<string, string> = { INSTAGRAM: 'Instagram', INSTAGRAM_STORY: 'Stories', TEASER: 'Teaser', FANVUE_FEED: 'Fanvue feed', FANVUE_CHAT: 'Fanvue chat' };
 
 /** Owner-only reads (RLS). Read-only page: no writes, no generation, no cost. */
 export async function loadAgency(client: SupabaseClient, ownerId: string): Promise<{ view: AgencyView; urls: Record<string, string> }> {
@@ -44,7 +44,7 @@ export function AgenciaPage({ client, ownerId }: { client: SupabaseClient; owner
   }, [client, ownerId]);
 
   return <div className="agency">
-    <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+    <AgencyHeader />
     <main className="agency-main">
       {state.phase === 'loading' && <p role="status">Cargando la agencia…</p>}
       {state.phase === 'error' && <p role="alert">{state.message}</p>}

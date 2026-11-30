@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AgencyNav } from '../agency/AgencyNav';
+import { AgencyHeader } from '../agency/AgencyHeader';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
 import { buildConnections, validateProviderKey, type ConnectionView } from './connectionsModel';
@@ -51,13 +51,9 @@ export function ConexionesPage({ client, ownerId }: { client: SupabaseClient; ow
     await call({ action: 'SET', provider: 'WAVESPEED', key: valid }, 'Clave guardada y comprobada.', 'WaveSpeed no aceptó la clave o no se pudo comprobar. No se guardó nada.');
   }
 
-  return <main className="conexiones">
-    <header className="conexiones-header">
-      <p className="conexiones-eyebrow">Raxi HQ</p>
-      <h1>Conexiones</h1>
-      <p>Las claves se guardan cifradas en el servidor. Nunca vuelven a este navegador.</p>
-      <AgencyNav />
-    </header>
+  return <><AgencyHeader /><main className="conexiones">
+    <div className="page-title conexiones-title"><h1>Conexiones</h1>
+      <p>Las claves se guardan cifradas en el servidor. Nunca vuelven a este navegador.</p></div>
     {state.phase === 'loading' && <p role="status">Cargando conexiones…</p>}
     {state.phase === 'error' && <p role="alert">{state.message}</p>}
     {state.phase === 'ready' && state.rows.map((row) => <section key={row.provider} className="conexion-card" aria-labelledby={`c-${row.provider}`}>
@@ -78,5 +74,5 @@ export function ConexionesPage({ client, ownerId }: { client: SupabaseClient; ow
       {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`conexion-notice conexion-notice-${notice.kind}`}>{notice.text}</p>}
     </section>)}
     <ConnectedApps api={client.auth?.oauth} />
-  </main>;
+  </main></>;
 }

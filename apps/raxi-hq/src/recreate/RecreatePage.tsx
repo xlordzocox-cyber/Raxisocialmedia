@@ -1,7 +1,7 @@
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AgencyNav } from '../agency/AgencyNav';
 import { callSheet, DEFAULT_MODEL, STATUS_LABEL, usd } from '../creator/creatorModel';
 import { CHANNEL_LABEL, CHANNEL_LEVEL, CHECKLIST_LABEL, DEFAULT_STYLE, levelTag, PROMPTER_ESTIMATE, readTarget, recreateBusy, STYLE_LABEL, STYLE_TEMPLATE,
   type Channel, type Prepared, type PromptMode, type RecreateQuote, type RecreateView, type Style } from './recreateModel';
@@ -9,7 +9,7 @@ import '../talent/talent.css';
 import '../creator/creator.css';
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
-  <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+  <AgencyHeader section="Recrear" />
   <main className="agency-main">{children}</main></div>;
 const NAMES: Record<string, string> = { 'vesper-corvus': 'Vesper Corvus', 'raxi-vox': 'Raxi Vox' };
 

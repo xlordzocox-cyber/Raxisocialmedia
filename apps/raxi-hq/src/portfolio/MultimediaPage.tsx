@@ -1,6 +1,6 @@
 import { TileImage } from './TileImage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AgencyNav } from '../agency/AgencyNav';
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
@@ -64,10 +64,10 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
     setFocus(undefined); setFilter((f) => ({ ...f, section }));
   };
 
-  if (state.phase === 'loading') return <main className="fototeca" role="status">Cargando Multimedia…</main>;
-  if (state.phase === 'error') return <main className="fototeca"><Header /><p role="alert">{state.message}</p></main>;
+  if (state.phase === 'loading') return <><AgencyHeader /><main className="fototeca" role="status">Cargando Archivo…</main></>;
+  if (state.phase === 'error') return <><AgencyHeader /><main className="fototeca"><Header /><p role="alert">{state.message}</p></main></>;
 
-  return <main className="fototeca">
+  return <><AgencyHeader /><main className="fototeca">
     <Header />
     <section className="foto-collection" aria-label="Todas las fotos">
       <div className="media-filters media-sections" role="group" aria-label="Nivel de contenido">
@@ -115,12 +115,9 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
         </div>
       </section>)}
     </section>
-  </main>;
+  </main></>;
 }
 
 function Header() {
-  return <header className="hq-command-header foto-header">
-    <div className="hq-brand"><h1>Raxi HQ <span>Multimedia</span></h1><p>Todas las fotos archivadas, como en Mis creaciones</p></div>
-    <AgencyNav />
-  </header>;
+  return <div className="page-title"><h1>Archivo</h1><p>Biblioteca multimedia · todas las fotos archivadas</p></div>;
 }

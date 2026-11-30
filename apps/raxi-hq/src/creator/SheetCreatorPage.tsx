@@ -1,7 +1,7 @@
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AgencyNav } from '../agency/AgencyNav';
 import { loadTalent } from '../talent/TalentProfilePage';
 import type { TalentProfile } from '../talent/talentModel';
 import { DEFAULT_MODEL, serverMessage, STATUS_LABEL, VIEWS, VIEW_LABEL, anchorReady, callSheet, isBusy, usd, viewCost, type Quote, type SheetLevel, type SheetRun, type SheetView } from './creatorModel';
@@ -21,7 +21,7 @@ export function SheetCreatorPage({ client, ownerId, characterId, pollMs = 3000 }
   }, [client, ownerId, characterId]);
   useEffect(() => { void reload(); }, [reload]);
 
-  const header = <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>;
+  const header = <AgencyHeader section="Creador 360" />;
   if (!talent) return <div className="agency">{header}<main className="agency-main">{error ? <p role="alert">{error}</p> : <p role="status">Cargando…</p>}</main></div>;
   const { profile } = talent;
   const general = (angle: string) => profile.references.some((r) => r.angle === angle && r.level === 'GENERAL');

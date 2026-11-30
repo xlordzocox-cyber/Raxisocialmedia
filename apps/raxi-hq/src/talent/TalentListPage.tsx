@@ -1,12 +1,12 @@
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { Link } from 'react-router-dom';
-import { AgencyNav } from '../agency/AgencyNav';
 import { TALENT_ROSTER } from '../agency/agencyModel';
 import { characterLabel } from '../portfolio/mediaModel';
 import './talent.css';
 
 export function TalentListPage() {
   return <div className="agency">
-    <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+    <AgencyHeader />
     <main className="agency-main">
       <section className="agency-hero"><p className="agency-eyebrow">Talento</p><h1>Nuestras modelos</h1>
         <p className="agency-lead">Cada ficha guarda su identidad 360: lo que Producción debe respetar en cada foto.</p></section>

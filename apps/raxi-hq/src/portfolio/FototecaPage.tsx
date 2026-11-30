@@ -1,6 +1,6 @@
 import { TileImage } from './TileImage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AgencyNav } from '../agency/AgencyNav';
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
@@ -158,12 +158,12 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
     await reload();
   }
 
-  if (state.phase === 'loading') return <main className="fototeca" role="status">Cargando Fototeca…</main>;
-  if (state.phase === 'error') return <main className="fototeca"><Header /><p role="alert">{state.message}</p></main>;
-  if (!state.view.collections.length) return <main className="fototeca"><Header /><p>Aún no hay campañas en la Fototeca.</p></main>;
+  if (state.phase === 'loading') return <><AgencyHeader /><main className="fototeca" role="status">Cargando Fototeca…</main></>;
+  if (state.phase === 'error') return <><AgencyHeader /><main className="fototeca"><Header /><p role="alert">{state.message}</p></main></>;
+  if (!state.view.collections.length) return <><AgencyHeader /><main className="fototeca"><Header /><p>Aún no hay campañas en la Fototeca.</p></main></>;
 
   const p = collection ? progress(collection.items) : undefined;
-  return <main className="fototeca">
+  return <><AgencyHeader /><main className="fototeca">
     <Header />
     <nav className="foto-collections" aria-label="Campañas">
       {state.view.collections.map((c) => <button key={c.id} type="button" aria-pressed={c.id === selected} onClick={() => { setSelected(c.id); setFocus(undefined); }}>
@@ -283,14 +283,11 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
         </div>
       </article>}
     </section>}
-  </main>;
+  </main></>;
 }
 
 function Header() {
-  return <header className="hq-command-header foto-header">
-    <div className="hq-brand"><h1>Raxi HQ <span>Fototeca</span></h1><p>Campañas, fotos y textos listos para publicar</p></div>
-    <AgencyNav />
-  </header>;
+  return <div className="page-title"><h1>Fototeca</h1><p>Campañas, fotos y textos listos para publicar</p></div>;
 }
 
 function redoError(message: string): string {

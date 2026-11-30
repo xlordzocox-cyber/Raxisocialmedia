@@ -1,8 +1,8 @@
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
-import { AgencyNav } from '../agency/AgencyNav';
 import { ANGLE_LABEL, SHEET_VIEWS, gridAngles, buildTalentProfile, canLock, splitLines, type Angle, type RefLevel, type TalentProfile } from './talentModel';
 import './talent.css';
 
@@ -66,7 +66,7 @@ export function TalentProfilePage({ client, ownerId, characterId }: { client: Su
     setFile(null);
   }
 
-  if (state.phase !== 'ready') return <div className="agency"><header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+  if (state.phase !== 'ready') return <div className="agency"><AgencyHeader />
     <main className="agency-main">{state.phase === 'loading' ? <p role="status">Cargando la ficha…</p> : <p role="alert">{state.message}</p>}</main></div>;
 
   const { profile, urls } = state;
@@ -74,7 +74,7 @@ export function TalentProfilePage({ client, ownerId, characterId }: { client: Su
   const lockable = canLock({ ...profile, draft: profile.draft && { ...profile.draft, identityText: text, referenceIds: selected } });
 
   return <div className="agency">
-    <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+    <AgencyHeader />
     <main className="agency-main">
       <section className="agency-hero"><p className="agency-eyebrow"><Link to="/talento">Talento</Link></p><h1>{profile.name}</h1>
         <p className="agency-lead">{status}{profile.draft ? ` · borrador v${profile.draft.version} sin bloquear` : ''}</p>

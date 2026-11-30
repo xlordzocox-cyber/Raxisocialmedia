@@ -1,16 +1,16 @@
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../auth/client';
 import { TALENT_ROSTER } from '../agency/agencyModel';
-import { AgencyNav } from '../agency/AgencyNav';
 import { callSheet, STATUS_LABEL, usd, type TakeStatus } from '../creator/creatorModel';
 import '../talent/talent.css';
 import '../creator/creator.css';
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
-  <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+  <AgencyHeader section="Comparar" />
   <main className="agency-main">{children}</main></div>;
 const NAMES: Record<string, string> = { 'vesper-corvus': 'Vesper Corvus', 'raxi-vox': 'Raxi Vox' };
 /** Suggested scenes: close, medium and full framing, so identity is judged at three distances. Luis can edit them. */

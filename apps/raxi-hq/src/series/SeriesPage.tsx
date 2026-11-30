@@ -1,14 +1,14 @@
+import { AgencyHeader } from '../agency/AgencyHeader';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AgencyNav } from '../agency/AgencyNav';
 import { callSheet, DEFAULT_MODEL, STATUS_LABEL, usd } from '../creator/creatorModel';
 import { CHANNELS, CHANNEL_LABEL, isAdultChannel, seriesBusy, validScenes, type Channel, type SeriesQuote, type SeriesView } from './seriesModel';
 import '../talent/talent.css';
 import '../creator/creator.css';
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
-  <header className="agency-header"><Link to="/" className="agency-brand">Raxi HQ</Link><AgencyNav /></header>
+  <AgencyHeader section="Series" />
   <main className="agency-main">{children}</main></div>;
 
 /** New continuity series from a Fototeca photo. The click on "Crear serie · $x" is Luis's approval of that exact amount. */
