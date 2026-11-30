@@ -248,3 +248,30 @@ test('Fototeca: the campaign selector shows photo counts and switches campaign',
   assert.ok(pressed(v)[0].includes('Otra tarde'));
   assert.deepEqual(detail(v), ['Detalle publicación 9'], 'one-photo campaign opens its photo');
 });
+
+test('Fototeca inspector: a redo note does not follow to the next photo; Alt+arrow is left to the browser', async () => {
+  const log: unknown[] = [];
+  const v = await openReview(reviewClient(log, 3), '/fototeca?coleccion=c1&foto=i1');
+  await act(async () => { buttonNamed(v, /Rehacer esta foto/).props.onClick(); await flush(); });
+  const note = v.root.findAll((n) => n.type === 'textarea')[0];
+  await act(async () => { note.props.onChange({ target: { value: 'nota para la 1' } }); await flush(); });
+  await act(async () => { buttonNamed(v, /Siguiente/).props.onClick(); await flush(); });
+  assert.deepEqual(detail(v), ['Detalle publicación 2']);
+  assert.equal(v.root.findAll((n) => n.type === 'textarea').length, 0, 'redo form closed on the next photo');
+  const article = v.root.findAll((n) => n.type === 'article')[0];
+  let prevented = false;
+  await act(async () => { article.props.onKeyDown({ key: 'ArrowLeft', altKey: true, target: {}, preventDefault: () => { prevented = true; } }); await flush(); });
+  assert.deepEqual(detail(v), ['Detalle publicación 2']);
+  assert.equal(prevented, false);
+  await act(async () => { article.props.onKeyDown({ key: 'ArrowLeft', target: {}, preventDefault: () => { prevented = true; } }); await flush(); });
+  assert.deepEqual(detail(v), ['Detalle publicación 1']);
+  assert.ok(log.every((l) => (l as unknown[])[0] === 'raxi_get_workspace'), 'no redo sent');
+});
+
+test('Fototeca inspector: a decision notice does not follow to another photo', async () => {
+  const v = await openReview(reviewClient([], 3), '/fototeca?coleccion=c1&foto=i1');
+  await act(async () => { buttonNamed(v, /^Aprobar$/).props.onClick(); await flush(); });
+  assert.match(JSON.stringify(v.toJSON()), /Decisión guardada/);
+  await act(async () => { buttonNamed(v, /Siguiente/).props.onClick(); await flush(); });
+  assert.doesNotMatch(JSON.stringify(v.toJSON()), /Decisión guardada/);
+});

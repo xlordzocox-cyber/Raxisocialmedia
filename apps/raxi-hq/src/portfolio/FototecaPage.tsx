@@ -124,7 +124,8 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
     return () => { alive = false; };
   }, [client, collection]);
   const item = useMemo(() => collection?.items.find((i) => i.id === focus), [collection, focus]);
-  useEffect(() => { setPublishUrl(''); }, [focus]);
+  // Per-photo inputs never follow the user to another photo (a redo note typed for #3 must not be sent for #4).
+  useEffect(() => { setPublishUrl(''); setRedoOpen(false); setRedoNote(''); }, [focus]);
   useEffect(() => { setVideo({ phase: 'idle' }); }, [selected]);
   /** One URL write per action (several setParams calls in one tick would each start from the same stale query). */
   const setParam = useCallback((patch: Record<string, string | null>) => setParams((prev) => {
@@ -132,7 +133,10 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
     for (const [k, v] of Object.entries(patch)) { if (v === null) next.delete(k); else next.set(k, v); }
     return next;
   }, { replace: true }), [setParams]);
-  const open = useCallback((id: string | undefined) => { setFocus(id); setParam({ foto: id ?? null }); }, [setParam]);
+  const articleRef = useRef<HTMLElement | null>(null);
+  const open = useCallback((id: string | undefined) => { setFocus(id); setNotice(undefined); setParam({ foto: id ?? null }); }, [setParam]);
+  /** Anterior / Siguiente: focus moves to the photo so it is not lost on a button that just became disabled. */
+  const go = (id: string | undefined) => { if (!id) return; open(id); globalThis.requestAnimationFrame?.(() => articleRef.current?.focus({ preventScroll: true })); };
   // A one-photo campaign opens its photo right away (wide screens only: on a phone it would cover the page uninvited).
   useEffect(() => {
     if (collection && collection.items.length === 1 && wide) setFocus((prev) => prev ?? collection.items[0].id);
@@ -203,19 +207,20 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
   const visible = !collection ? [] : view === 'feed' ? gridOrder(collection.items) : view === 'revision' ? filterItems(collection.items, filter) : [];
   const nb = neighbours(visible, focus);
   const showInspector = !!item && view !== 'paquete';
-  const chooseCollection = (id: string) => { setSelected(id); setFocus(undefined); setLinkNotice(undefined); setParam({ coleccion: id, foto: null }); };
+  const chooseCollection = (id: string) => { setSelected(id); setFocus(undefined); setLinkNotice(undefined); setNotice(undefined); setParam({ coleccion: id, foto: null }); };
   const onInspectorKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return; // browser shortcuts (Alt+← is Back)
     if ((event.target as HTMLElement).closest?.('input, textarea, select')) return;
-    if (event.key === 'ArrowLeft' && nb.prev) { event.preventDefault(); open(nb.prev); }
-    if (event.key === 'ArrowRight' && nb.next) { event.preventDefault(); open(nb.next); }
+    if (event.key === 'ArrowLeft' && nb.prev) { event.preventDefault(); go(nb.prev); }
+    if (event.key === 'ArrowRight' && nb.next) { event.preventDefault(); go(nb.next); }
   };
   const Title = wide ? 'h3' : 'h1'; // a modal dialog's title is the first heading in its scope
 
-  const inspector = collection && item && <article className="foto-detail" aria-label={`Detalle publicación ${item.position}`} onKeyDown={onInspectorKey}
-    ref={(el) => { if (el && scrollTo === item.id) { setScrollTo(undefined); el.scrollIntoView?.({ block: 'start' }); } }}>
+  const inspector = collection && item && <article className="foto-detail" tabIndex={-1} aria-label={`Detalle publicación ${item.position}`} onKeyDown={onInspectorKey}
+    ref={(el) => { articleRef.current = el; if (el && scrollTo === item.id) { setScrollTo(undefined); el.scrollIntoView?.({ block: 'start' }); } }}>
     <div className="foto-inspector-nav" role="group" aria-label="Recorrer fotos">
-      <button type="button" disabled={!nb.prev} onClick={() => open(nb.prev)}>‹ Anterior</button>
-      <button type="button" disabled={!nb.next} onClick={() => open(nb.next)}>Siguiente ›</button>
+      <button type="button" disabled={!nb.prev} onClick={() => go(nb.prev)}>‹ Anterior</button>
+      <button type="button" disabled={!nb.next} onClick={() => go(nb.next)}>Siguiente ›</button>
       <button type="button" className="foto-inspector-close" onClick={() => open(undefined)}>Cerrar</button>
     </div>
     <div className="foto-detail-media">
@@ -276,7 +281,7 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
         </select>
       </label>
       <div className="foto-views" role="group" aria-label="Vista">
-        {FOTO_VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={v.key === view} onClick={() => setParam({ vista: v.key === 'revision' ? null : v.key })}>{v.label}</button>)}
+        {FOTO_VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={v.key === view} onClick={() => { setNotice(undefined); setParam({ vista: v.key === 'revision' ? null : v.key }); }}>{v.label}</button>)}
       </div>
     </div>
     {collection && p && counts && <section className={`foto-collection${showInspector && wide ? ' has-inspector' : ''}`} aria-label={collection.title}>
@@ -359,7 +364,7 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
         </div>
         {showInspector && wide && <aside className="foto-inspector" aria-label="Foto seleccionada">{inspector}</aside>}
       </div>}
-      {!wide && <dialog ref={dialogRef} className="foto-dialog" aria-labelledby="foto-inspector-title" onClose={() => { if (focus) open(undefined); }}>
+      {!wide && <dialog ref={dialogRef} className="foto-dialog" aria-labelledby="foto-inspector-title" onClose={() => { if (focus && showInspector) open(undefined); }}>
         {showInspector && inspector}
       </dialog>}
     </section>}
