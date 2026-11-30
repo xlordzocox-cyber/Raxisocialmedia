@@ -19,3 +19,4 @@
 .apps-item { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--muted); }
 .apps-item:first-child { padding-top: 0; border-top: 0; }
 .apps-item p { margin: 0; }
+.apps-confirm { flex-basis: 100%; }
