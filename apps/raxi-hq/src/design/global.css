@@ -294,7 +294,8 @@ dl { font-size: 12px; } dt { color: var(--muted); margin-top: 10px; } dd { margi
 .foto-redo { display: grid; gap: 6px; margin: 8px 0; }
 .foto-redo textarea { min-height: 60px; }
 /* Page title under the shared header (Fototeca, Archivo, Conexiones). */
-.page-title { max-width: 1240px; margin: 0 auto; padding: var(--space-5) var(--space-3) var(--space-3); }
+.page-title { max-width: 1240px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-3); box-sizing: border-box; }
+@media (min-width: 721px) { .page-title { padding-inline: var(--space-5); } }
 .page-title.conexiones-title { max-width: 640px; padding-inline: 0; }
 .page-title h1 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.2; color: var(--ink); }
 .page-title p { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--muted); }

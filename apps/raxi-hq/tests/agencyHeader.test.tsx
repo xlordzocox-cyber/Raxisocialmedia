@@ -115,3 +115,9 @@ test('header: in the inline layout the list beats the popover polyfill hiding ru
   const css = readFileSync(join(process.cwd(), 'src/agency/agency.css'), 'utf8');
   assert.match(css, /@media \(min-width: 721px\)[\s\S]*\.agency-menu, \.agency-menu\[popover\] \{[^}]*display: flex !important/);
 });
+
+test('header: spans the full width even though global.css still styles bare <header> as flex', () => {
+  const css = readFileSync(join(process.cwd(), 'src/agency/agency.css'), 'utf8');
+  assert.match(css, /\.agency-header-shared \{ display: block;/);
+  assert.match(css, /\.agency-header-inner \{ display: flex; width: 100%;/);
+});
