@@ -61,8 +61,8 @@ test('agency model: productions in progress exclude finished campaigns', () => {
 test('agency model: talent covers are public-only and newest first', () => {
   const a = overview();
   assert.deepEqual(a.talent, [
-    { id: 'raxi-vox', name: 'Raxi Vox', photos: 1, campaigns: 1, coverPath: null, portraitPath: null, identity: { status: 'NONE' } },
-    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 3, campaigns: 1, coverPath: `${ws}/a1/original.jpg`, portraitPath: `${ws}/a1/original.jpg`, identity: { status: 'NONE' } },
+    { id: 'raxi-vox', name: 'Raxi Vox', photos: 1, campaigns: 1, coverPath: null, portraitPath: null, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
+    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 3, campaigns: 1, coverPath: `${ws}/a1/original.jpg`, portraitPath: `${ws}/a1/original.jpg`, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
   ]);
 });
 
@@ -92,7 +92,7 @@ test('Agencia page: shows pending decisions, productions and talent, read-only',
   assert.match(text, /Raxi Vox/);
   assert.ok(!text.includes('Setup nuevo'), 'finished campaigns are not in progress');
   assert.deepEqual(r.root.findAllByType('img').map((i) => i.props.src).filter((s: string) => s.includes('/a2/')), [], 'NSFW asset never used as a cover');
-  assert.ok(r.root.findAllByType('img').every((i) => typeof i.props.alt === 'string' && i.props.alt.length > 0));
+  assert.ok(r.root.findAllByType('img').every((i) => typeof i.props.alt === 'string' && (i.props.alt.length > 0 || i.props.className === 'agency-thumb')), 'only the queue thumbnail is decorative (its card names it)');
   assert.deepEqual(calls, ['rpc:raxi_get_workspace'], 'no write RPCs');
 });
 
@@ -106,8 +106,8 @@ test('Agencia page: empty workspace says so instead of inventing content', async
 test('agency model: the talent roster is fixed, even when a model has no data yet', () => {
   const empty = buildAgency(buildPortfolio(ws, [], [], []), buildMedia(ws, [], [], []));
   assert.deepEqual(empty.talent, [
-    { id: 'raxi-vox', name: 'Raxi Vox', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, identity: { status: 'NONE' } },
-    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, identity: { status: 'NONE' } },
+    { id: 'raxi-vox', name: 'Raxi Vox', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
+    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
   ]);
 });
 
@@ -155,7 +155,13 @@ test('agency model: portrait is the locked identity front reference, then the ne
   assert.deepEqual(r.identity, { status: 'LOCKED', version: 1 });
   const none = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections)).talent.find((t) => t.id === 'vesper-corvus')!;
   assert.equal(none.portraitPath, `${ws}/a1/original.jpg`, 'falls back to the newest PUBLIC archive photo');
-  assert.deepEqual(none.identity, { status: 'NONE' });
+  assert.deepEqual(none.identity, { status: 'UNKNOWN' }, 'identity not read: no claim');
+  const empty = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections), { workspaceId: ws, versions: [], assets });
+  assert.deepEqual(empty.talent.find((t) => t.id === 'vesper-corvus')!.identity, { status: 'NONE' });
+  const broken = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections), { workspaceId: ws, versions: [{ ...idv('vesper-corvus', 1, 'LOCKED', []), workspace_id: 'other' }], assets });
+  const b = broken.talent.find((t) => t.id === 'vesper-corvus')!;
+  assert.deepEqual(b.identity, { status: 'UNKNOWN' }, 'invalid identity rows: no claim');
+  assert.equal(b.portraitPath, `${ws}/a1/original.jpg`, 'portrait still falls back safely');
 });
 
 const textIn = (n: ReactTestRenderer['root'] | string): string => (typeof n === 'string' ? n : n.children.map((c) => textIn(c as ReactTestRenderer['root'] | string)).join(''));

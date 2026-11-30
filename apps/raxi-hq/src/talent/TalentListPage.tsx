@@ -14,7 +14,7 @@ export function TalentListPage({ client, ownerId }: { client: SupabaseClient; ow
   const [state, setState] = useState<Load>({ phase: 'loading' });
   useEffect(() => {
     let alive = true;
-    loadAgency(client, ownerId)
+    loadAgency(client, ownerId, { previews: 0 })
       .then((r) => { if (alive) setState({ phase: 'ready', talent: r.view.talent, urls: r.urls }); })
       .catch((cause) => { if (alive) setState({ phase: 'error', message: cause instanceof Error ? cause.message : 'No se pudo leer el talento.' }); });
     return () => { alive = false; };
@@ -29,8 +29,8 @@ export function TalentListPage({ client, ownerId }: { client: SupabaseClient; ow
       {state.phase === 'error' && <p role="alert">{state.message}</p>}
       <ul className="talent-roster" aria-busy={state.phase === 'loading'}>
         {state.phase === 'ready'
-          ? state.talent.map((t) => <TalentCard key={t.id} talent={t} url={t.portraitPath ? state.urls[t.portraitPath] : undefined} />)
-          : roster.map((t) => <TalentCard key={t.id} talent={t} loading={state.phase === 'loading'} />)}
+          ? state.talent.map((t) => <TalentCard key={t.id} level={2} talent={t} url={t.portraitPath ? state.urls[t.portraitPath] : undefined} />)
+          : roster.map((t) => <TalentCard key={t.id} level={2} talent={t} loading={state.phase === 'loading'} />)}
       </ul>
     </main>
   </div>;

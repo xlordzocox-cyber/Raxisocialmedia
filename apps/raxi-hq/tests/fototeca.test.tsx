@@ -138,3 +138,9 @@ test('Fototeca deep link: campaign only selects it; no back link without desde=a
   assert.equal(backLinks(w).length, 0);
   assert.doesNotMatch(JSON.stringify((await openAt('/fototeca')).toJSON()), /No encontré/);
 });
+
+test('Fototeca deep link: a stale photo from Agencia still offers the way back', async () => {
+  const v = await openAt('/fototeca?coleccion=c1&foto=gone&desde=agencia');
+  assert.match(JSON.stringify(v.toJSON()), /No encontré esa foto/);
+  assert.equal(backLinks(v).length, 1);
+});

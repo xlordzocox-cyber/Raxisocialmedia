@@ -93,3 +93,4 @@
 .foto-back:hover { text-decoration: underline; }
 .foto-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .foto-link-notice { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-warn); border-radius: var(--radius-md); color: var(--ink); }
+.foto-detail { scroll-margin-top: var(--space-5); }

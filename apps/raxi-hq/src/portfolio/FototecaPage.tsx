@@ -178,9 +178,9 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
   const p = collection ? progress(collection.items) : undefined;
   return <><AgencyHeader /><main className="fototeca">
     <Header />
-    {linkNotice && <p role="status" className="foto-link-notice">{linkNotice}</p>}
+    {linkNotice && <p role="status" className="foto-link-notice">{linkNotice}{fromAgency && <> <Link to="/" className="foto-back">← Volver a Te toca</Link></>}</p>}
     <nav className="foto-collections" aria-label="Campañas">
-      {state.view.collections.map((c) => <button key={c.id} type="button" aria-pressed={c.id === selected} onClick={() => { setSelected(c.id); setFocus(undefined); }}>
+      {state.view.collections.map((c) => <button key={c.id} type="button" aria-pressed={c.id === selected} onClick={() => { setSelected(c.id); setFocus(undefined); setLinkNotice(undefined); }}>
         <b>{c.title}</b><span>{c.characterId} · {c.channel}</span>
       </button>)}
     </nav>

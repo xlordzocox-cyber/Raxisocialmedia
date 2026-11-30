@@ -16,7 +16,8 @@ const QUEUE = 6;
 const CHANNEL_LABEL: Record<string, string> = { INSTAGRAM: 'Instagram', INSTAGRAM_STORY: 'Stories', TEASER: 'Teaser', FANVUE_FEED: 'Fanvue feed', FANVUE_CHAT: 'Fanvue chat' };
 
 /** Owner-only reads (RLS). Read-only page: no writes, no generation, no cost. */
-export async function loadAgency(client: SupabaseClient, ownerId: string): Promise<{ view: AgencyView; urls: Record<string, string> }> {
+/** Signs talent portraits plus the first `previews` pending photos (the visible queue); the rest are signed on demand. */
+export async function loadAgency(client: SupabaseClient, ownerId: string, { previews = QUEUE }: { previews?: number } = {}): Promise<{ view: AgencyView; urls: Record<string, string> }> {
   const ws = await client.rpc('raxi_get_workspace');
   if (ws.error || !ws.data) throw new Error('No se encontró tu workspace.');
   const workspaceId = parseWorkspace(ws.data, ownerId).id;
@@ -30,13 +31,17 @@ export async function loadAgency(client: SupabaseClient, ownerId: string): Promi
   // Identity is optional here: if it cannot be read, cards say «Sin identidad» and fall back to the archive photo.
   const identities = v.error || !Array.isArray(v.data) ? undefined : { workspaceId, versions: v.data, assets: a.data };
   const view = buildAgency(buildPortfolio(workspaceId, c.data, i.data, a.data), buildMedia(workspaceId, a.data, i.data, c.data), identities);
-  const paths = [...new Set([...view.talent.map((t) => t.portraitPath), ...view.pending.map((p) => p.previewPath)].filter((p): p is string => !!p))];
+  const paths = [...new Set([...view.talent.map((t) => t.portraitPath), ...view.pending.slice(0, previews).map((p) => p.previewPath)].filter((p): p is string => !!p))];
+  return { view, urls: await signPaths(client, paths) };
+}
+
+async function signPaths(client: SupabaseClient, paths: string[]): Promise<Record<string, string>> {
   const urls: Record<string, string> = {};
   if (paths.length) {
     const { data } = await client.storage.from(BUCKET).createSignedUrls(paths, 60 * 30);
     for (const d of data ?? []) if (d.path && d.signedUrl) urls[d.path] = d.signedUrl;
   }
-  return { view, urls };
+  return urls;
 }
 
 export function AgenciaPage({ client, ownerId }: { client: SupabaseClient; ownerId: string }) {
@@ -67,7 +72,7 @@ export function AgenciaPage({ client, ownerId }: { client: SupabaseClient; owner
           {state.view.pending.length === 0 ? <p className="agency-empty">Todo lo pendiente está decidido.</p> : <ul className="agency-cards">
             {(showAll ? state.view.pending : state.view.pending.slice(0, QUEUE)).map((p) => <li key={p.itemId} className="agency-card agency-pending">
               {p.previewPath && state.urls[p.previewPath]
-                ? <img src={state.urls[p.previewPath]} alt={`${p.collectionTitle}, foto ${p.position}`} className="agency-thumb" loading="lazy" decoding="async" />
+                ? <img src={state.urls[p.previewPath]} alt="" className="agency-thumb" loading="lazy" decoding="async" />
                 : <div className="agency-thumb agency-thumb-empty" aria-hidden="true"><span>Sin vista previa</span></div>}
               <div className="agency-pending-body">
                 <p className={`agency-tag agency-tag-${p.kind.toLowerCase()}`}>{p.kind === 'FIX' ? 'QA pide corrección' : 'Lista para tu decisión'}</p>
@@ -78,7 +83,11 @@ export function AgenciaPage({ client, ownerId }: { client: SupabaseClient; owner
               </div>
             </li>)}
           </ul>}
-          {!showAll && state.view.pending.length > QUEUE && <button type="button" className="agency-more" onClick={() => setShowAll(true)}>Ver las {state.view.pending.length - QUEUE} restantes</button>}
+          {!showAll && state.view.pending.length > QUEUE && <button type="button" className="agency-more" onClick={() => {
+            setShowAll(true);
+            const rest = state.view.pending.slice(QUEUE).flatMap((p) => (p.previewPath && !state.urls[p.previewPath] ? [p.previewPath] : []));
+            if (rest.length) void signPaths(client, [...new Set(rest)]).then((more) => setState((s) => (s.phase === 'ready' ? { ...s, urls: { ...s.urls, ...more } } : s)));
+          }}>Ver las {state.view.pending.length - QUEUE} restantes</button>}
         </section>
 
         <section aria-labelledby="ag-talento" className="agency-section">

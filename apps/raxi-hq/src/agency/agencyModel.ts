@@ -8,8 +8,10 @@ export interface AgencyPending { itemId: string; kind: 'DECIDE' | 'FIX'; collect
 /** FIX: a photo is blocked by QA · REVIEW: approvals missing · READY: all approved, none published · PUBLISHING: some published · DONE: all published. */
 export type ProductionStage = 'FIX' | 'REVIEW' | 'READY' | 'PUBLISHING' | 'DONE';
 export interface AgencyProduction { id: string; title: string; channel: string; character: string; total: number; approved: number; published: number; blocked: number; stage: ProductionStage }
-export type IdentityState = { status: 'LOCKED'; version: number } | { status: 'DRAFT' } | { status: 'NONE' };
-export interface AgencyTalent { id: string; name: string; photos: number; campaigns: number; coverPath: string | null; portraitPath: string | null; identity: IdentityState }
+/** UNKNOWN: the identity could not be read or validated; the card then claims nothing about it. */
+export type IdentityState = { status: 'LOCKED'; version: number } | { status: 'DRAFT' } | { status: 'NONE' } | { status: 'UNKNOWN' };
+/** portraitIsReference: the portrait is the locked identity's front reference (true) or the archive fallback photo (false). */
+export interface AgencyTalent { id: string; name: string; photos: number; campaigns: number; coverPath: string | null; portraitPath: string | null; portraitIsReference: boolean; identity: IdentityState }
 export interface AgencyView { pending: AgencyPending[]; productions: AgencyProduction[]; talent: AgencyTalent[] }
 /** Raw identity rows (raxi_identity_versions) and assets, validated here through the Talento model. */
 export interface IdentitySource { workspaceId: string; versions: unknown; assets: unknown }
@@ -27,13 +29,13 @@ export function productionStage(p: { total: number; approved: number; published:
 
 /** Portrait: the general FRONT reference of the locked identity. A failed validation yields no identity data, never a guess. */
 function identityOf(source: IdentitySource | undefined, id: string): { identity: IdentityState; portraitPath: string | null } {
-  if (!source) return { identity: { status: 'NONE' }, portraitPath: null };
+  if (!source) return { identity: { status: 'UNKNOWN' }, portraitPath: null };
   try {
     const p = buildTalentProfile(source.workspaceId, id, source.versions, source.assets);
     const front = p.locked && p.references.find((r) => r.angle === 'FRONT' && r.level === 'GENERAL' && p.locked!.referenceIds.includes(r.id));
     const identity: IdentityState = p.locked ? { status: 'LOCKED', version: p.locked.version } : p.draft ? { status: 'DRAFT' } : { status: 'NONE' };
     return { identity, portraitPath: front ? front.objectPath : null };
-  } catch { return { identity: { status: 'NONE' }, portraitPath: null }; }
+  } catch { return { identity: { status: 'UNKNOWN' }, portraitPath: null }; }
 }
 
 export function buildAgency(portfolio: PortfolioView, media: MediaView, identities?: IdentitySource): AgencyView {
@@ -54,7 +56,7 @@ export function buildAgency(portfolio: PortfolioView, media: MediaView, identiti
     const photos = media.assets.filter((a) => a.characterId === id);
     const coverPath = photos.find((a) => a.level === 'PUBLIC')?.objectPath ?? null; // media.assets is newest first
     const { identity, portraitPath } = identityOf(identities, id);
-    return { id, name: characterLabel(id), photos: photos.length, campaigns: portfolio.collections.filter((c) => c.characterId === id).length, coverPath, portraitPath: portraitPath ?? coverPath, identity };
+    return { id, name: characterLabel(id), photos: photos.length, campaigns: portfolio.collections.filter((c) => c.characterId === id).length, coverPath, portraitPath: portraitPath ?? coverPath, portraitIsReference: !!portraitPath, identity };
   });
   return { pending, productions, talent };
 }
