@@ -1,11 +1,18 @@
 import { TileImage } from './TileImage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { AgencyHeader } from '../agency/AgencyHeader';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
-import { buildMedia, characterLabel, countBySection, filterMedia, groupByDay, LEVEL_LABEL, type MediaAsset, type MediaFilter, type MediaSection, type MediaView } from './mediaModel';
+import {
+  buildMedia, characterLabel, countBySection, filterMedia, groupByDay, LEVEL_LABEL, parseMediaSection, sectionOf,
+  type MediaAsset, type MediaSection, type MediaView,
+} from './mediaModel';
+import { neighbours } from './portfolioModel';
 import { InstagramExportDialog, InstagramVariants, type InstagramDeps } from '../instagram/InstagramExportDialog';
+import { InspectorShell } from './InspectorShell';
+import { HiddenConfirm } from './HiddenConfirm';
+import { useWide } from './useWide';
 import './fototeca.css';
 
 const BUCKET = 'raxi-hq-private';
@@ -39,82 +46,133 @@ async function signedUrls(client: SupabaseClient, assets: MediaAsset[]): Promise
 export function MultimediaPage({ client, ownerId, instagram }: { client: SupabaseClient; ownerId: string; instagram?: InstagramDeps }) {
   const [state, setState] = useState<Load>({ phase: 'loading' });
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState<MediaFilter>({ section: 'PUBLIC', character: 'ALL', onlyLoose: false });
-  const [focus, setFocus] = useState<string>();
+  const [params, setParams] = useSearchParams();
+  const [hiddenOn, setHiddenOn] = useState(false); // never in the URL: hidden always needs a fresh confirmation
+  const [askHidden, setAskHidden] = useState(false);
+  const [hiddenFocus, setHiddenFocus] = useState<string>();
   const [exportFor, setExportFor] = useState<string>();
+  const wide = useWide();
+
+  const section: MediaSection = hiddenOn ? 'HIDDEN' : parseMediaSection(params.get('nivel'));
+  const characters = state.phase === 'ready' ? state.view.characters : [];
+  const wanted = params.get('modelo');
+  const character = wanted && characters.includes(wanted) ? wanted : 'ALL';
+  const onlyLoose = params.get('suelta') === '1';
+  const focus = hiddenOn ? hiddenFocus : params.get('foto') ?? undefined; // a hidden photo id never goes to the URL either
+
+  /** One URL write per action (see FototecaPage). */
+  const setParam = useCallback((patch: Record<string, string | null>) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    for (const [k, v] of Object.entries(patch)) { if (v === null) next.delete(k); else next.set(k, v); }
+    return next;
+  }, { replace: true }), [setParams]);
+  const open = (id: string | undefined) => { setExportFor(undefined); if (hiddenOn) setHiddenFocus(id); else setParam({ foto: id ?? null }); };
 
   const reload = useCallback(async () => {
-    try {
-      const view = await loadMultimedia(client, ownerId);
-      setState({ phase: 'ready', view });
-      setUrls(await signedUrls(client, view.assets));
-    } catch (e) {
-      setState({ phase: 'error', message: e instanceof Error ? e.message : 'Error inesperado.' });
-    }
+    try { setState({ phase: 'ready', view: await loadMultimedia(client, ownerId) }); }
+    catch (e) { setState({ phase: 'error', message: e instanceof Error ? e.message : 'Error inesperado.' }); }
   }, [client, ownerId]);
   useEffect(() => { void reload(); }, [reload]);
 
-  const shown = useMemo(() => (state.phase === 'ready' ? filterMedia(state.view.assets, filter) : []), [state, filter]);
+  // Only the section on screen is signed. Leaving a section replaces the URLs, so hidden ones never outlive «Ocultas» (UX-05).
+  // A reload (e.g. after an Instagram export) keeps the current URLs until the fresh ones arrive; a section change clears them at once.
+  const signedSection = useRef<MediaSection | undefined>(undefined);
+  useEffect(() => {
+    if (state.phase !== 'ready') return;
+    let alive = true;
+    if (signedSection.current !== section) setUrls({});
+    signedSection.current = section;
+    void signedUrls(client, state.view.assets.filter((a) => sectionOf(a.level) === section)).then((u) => { if (alive) setUrls(u); });
+    return () => { alive = false; };
+  }, [client, state, section]);
+
+  const shown = useMemo(() => (state.phase === 'ready' ? filterMedia(state.view.assets, { section, character, onlyLoose }) : []), [state, section, character, onlyLoose]);
   const groups = useMemo(() => groupByDay(shown), [shown]);
   const current = shown.find((a) => a.id === focus);
+  const nb = neighbours(shown, focus);
   const counts = state.phase === 'ready' ? countBySection(state.view.assets) : { PUBLIC: 0, HIDDEN: 0, UNCLASSIFIED: 0 };
-  const hidden = filter.section === 'HIDDEN';
-  const goSection = (section: MediaSection) => {
-    if (section === 'HIDDEN' && !window.confirm('Vas a ver fotos NSFW / EXPLICIT (solo Fanvue). ¿Continuar?')) return;
-    setFocus(undefined); setFilter((f) => ({ ...f, section }));
+
+  const goSection = (next: MediaSection) => {
+    if (next === 'HIDDEN') { if (!hiddenOn) setAskHidden(true); return; }
+    setHiddenOn(false); setHiddenFocus(undefined); setExportFor(undefined);
+    setParam({ nivel: next === 'UNCLASSIFIED' ? 'sinclasificar' : null, foto: null });
+  };
+  const confirmHidden = () => { setAskHidden(false); setHiddenOn(true); setHiddenFocus(undefined); setExportFor(undefined); setParam({ foto: null }); };
+  const onInspectorKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if ((event.target as HTMLElement).closest?.('input, textarea, select, [role="dialog"], dialog.ig-dialog')) return;
+    if (event.key === 'ArrowLeft' && nb.prev) { event.preventDefault(); open(nb.prev); }
+    if (event.key === 'ArrowRight' && nb.next) { event.preventDefault(); open(nb.next); }
   };
 
   if (state.phase === 'loading') return <><AgencyHeader /><main className="fototeca" role="status">Cargando Archivo…</main></>;
   if (state.phase === 'error') return <><AgencyHeader /><main className="fototeca"><Header /><p role="alert">{state.message}</p></main></>;
 
+  const hidden = section === 'HIDDEN';
+  const Title = wide ? 'h3' : 'h1';
+  const inspector = current && <article className="foto-detail" tabIndex={-1} aria-label="Detalle de la foto" onKeyDown={onInspectorKey}>
+    <div className="foto-inspector-nav" role="group" aria-label="Recorrer fotos">
+      <button type="button" disabled={!nb.prev} onClick={() => open(nb.prev)}>‹ Anterior</button>
+      <button type="button" disabled={!nb.next} onClick={() => open(nb.next)}>Siguiente ›</button>
+      <button type="button" className="foto-inspector-close" onClick={() => open(undefined)}>Cerrar</button>
+    </div>
+    <div className="foto-detail-media">{urls[current.objectPath] ? <img src={urls[current.objectPath]} alt={current.ariaFile ?? 'Foto archivada'} /> : <span className="foto-missing">Cargando…</span>}</div>
+    <div className="foto-detail-body">
+      <Title id="media-inspector-title" className="foto-inspector-title">{current.characterId ? characterLabel(current.characterId) : 'Sin personaje'}</Title>
+      <p><b>{current.level ? LEVEL_LABEL[current.level] : 'Sin clasificar'}</b> · {new Date(current.createdAt).toLocaleString('es-MX')}</p>
+      {current.campaignRefs.length
+        ? <p>Campañas: {current.campaignRefs.map((c, k) => <span key={c.id}>{k > 0 && ', '}<Link to={`/fototeca?coleccion=${encodeURIComponent(c.id)}`}>{c.title}</Link></span>)}</p>
+        : <p>Sin campaña en la Fototeca</p>}
+      {urls[current.objectPath] && <a className="foto-download" href={urls[current.objectPath]} download target="_blank" rel="noreferrer">Abrir original</a>}
+      {/* Only classified photos of a model can be a series base: an unclassified photo is never assumed public. */}
+      {current.characterId && current.level && <Link className="foto-download" to={`/series/nueva?base=${current.id}&modelo=${current.characterId}`}>Crear serie de continuidad</Link>}
+      {current.characterId && !current.level && <p className="foto-meta">Clasifica su nivel para poder crear una serie con esta foto.</p>}
+      {/* Instagram is public: only PUBLIC photos; unclassified ones say why; NSFW/EXPLICIT show nothing (the server also refuses). */}
+      {current.level === 'PUBLIC' && <button type="button" disabled={!urls[current.objectPath]} onClick={() => setExportFor(current.id)}>Exportar para Instagram</button>}
+      {!current.level && <p className="foto-meta">Clasifica su nivel para exportarla</p>}
+      {current.level === 'PUBLIC' && <InstagramVariants key={`igv-${current.id}`} client={client} variants={state.view.variants[current.id] ?? []} />}
+      {current.level === 'PUBLIC' && urls[current.objectPath] && <InstagramExportDialog key={`igd-${current.id}`} client={client} asset={current} imageUrl={urls[current.objectPath]}
+        open={exportFor === current.id} onClose={() => setExportFor(undefined)} onExported={() => void reload()} {...instagram} />}
+      <details className="foto-tech"><summary>Detalles técnicos</summary>
+        <p className="foto-meta">{current.ariaFile ? `${current.ariaFile} · ` : ''}{`SHA-256 ${current.sha256} · ${(current.byteSize / 1024).toFixed(0)} KB`}</p>
+      </details>
+    </div>
+  </article>;
+
   return <><AgencyHeader /><main className="fototeca">
     <Header />
-    <section className="foto-collection" aria-label="Todas las fotos">
+    <section className={`foto-collection${current && wide ? ' has-inspector' : ''}`} aria-label="Todas las fotos">
       <div className="media-filters media-sections" role="group" aria-label="Nivel de contenido">
-        <button type="button" aria-pressed={filter.section === 'PUBLIC'} onClick={() => goSection('PUBLIC')}>{`Públicas (${counts.PUBLIC})`}</button>
-        <button type="button" aria-pressed={filter.section === 'UNCLASSIFIED'} onClick={() => goSection('UNCLASSIFIED')}>{`Sin clasificar (${counts.UNCLASSIFIED})`}</button>
+        <button type="button" aria-pressed={section === 'PUBLIC'} onClick={() => goSection('PUBLIC')}>{`Públicas (${counts.PUBLIC})`}</button>
+        <button type="button" aria-pressed={section === 'UNCLASSIFIED'} onClick={() => goSection('UNCLASSIFIED')}>{`Sin clasificar (${counts.UNCLASSIFIED})`}</button>
         <button type="button" className="media-hidden-tab" aria-pressed={hidden} onClick={() => goSection('HIDDEN')}>{`🔒 Ocultas · NSFW (${counts.HIDDEN})`}</button>
       </div>
-      {filter.section === 'UNCLASSIFIED' && <p className="foto-meta">Fotos archivadas sin nivel de contenido. No se muestran entre las públicas hasta clasificarlas.</p>}
+      {section === 'PUBLIC' && <p className="foto-meta">Aptas para canales públicos; no significa publicadas.</p>}
+      {section === 'UNCLASSIFIED' && <p className="foto-meta">Fotos archivadas sin nivel de contenido. No se muestran entre las públicas hasta clasificarlas.</p>}
       {hidden && <p className="foto-meta">Solo para Fanvue. Nunca se usan en Instagram ni en redes públicas.</p>}
       <div className="media-filters" role="group" aria-label="Filtrar">
-        <button type="button" aria-pressed={filter.character === 'ALL'} onClick={() => setFilter((f) => ({ ...f, character: 'ALL' }))}>Todas</button>
-        {state.view.characters.map((ch) => <button key={ch} type="button" aria-pressed={filter.character === ch} onClick={() => setFilter((f) => ({ ...f, character: ch }))}>{characterLabel(ch)}</button>)}
-        <button type="button" aria-pressed={filter.onlyLoose} onClick={() => setFilter((f) => ({ ...f, onlyLoose: !f.onlyLoose }))}>Sin campaña</button>
+        <button type="button" aria-pressed={character === 'ALL'} onClick={() => setParam({ modelo: null, foto: null })}>Todas</button>
+        {characters.map((ch) => <button key={ch} type="button" aria-pressed={character === ch} onClick={() => setParam({ modelo: ch, foto: null })}>{characterLabel(ch)}</button>)}
+        <button type="button" aria-pressed={onlyLoose} onClick={() => setParam({ suelta: onlyLoose ? null : '1', foto: null })}>Sin campaña</button>
       </div>
       <p className="foto-meta">{`${shown.length} de ${state.view.assets.length} fotos archivadas · las más recientes primero. Solo aparecen las fotos ya archivadas en Raxi HQ.`}</p>
-      {!shown.length && <p>No hay fotos con este filtro.</p>}
-      {current && <article className="foto-detail" aria-label="Detalle de la foto">
-        <div className="foto-detail-media">{urls[current.objectPath] ? <img src={urls[current.objectPath]} alt={current.ariaFile ?? 'Foto archivada'} /> : <span className="foto-missing">Cargando…</span>}</div>
-        <div className="foto-detail-body">
-          <h3>{current.characterId ? characterLabel(current.characterId) : 'Sin personaje'}</h3>
-          <p><b>{current.level ? LEVEL_LABEL[current.level] : 'Sin clasificar'}</b></p>
-          <p className="foto-meta">{new Date(current.createdAt).toLocaleString('es-MX')}{current.ariaFile ? ` · ${current.ariaFile}` : ''}</p>
-          <p>{current.campaigns.length ? `Campañas: ${current.campaigns.join(', ')}` : 'Sin campaña en la Fototeca'}</p>
-          <p className="foto-meta">{`SHA-256 ${current.sha256.slice(0, 12)}… · ${(current.byteSize / 1024).toFixed(0)} KB`}</p>
-          {urls[current.objectPath] && <a className="foto-download" href={urls[current.objectPath]} download target="_blank" rel="noreferrer">Abrir original</a>}
-          {/* Only classified photos of a model can be a series base: an unclassified photo is never assumed public. */}
-          {current.characterId && current.level && <Link className="foto-download" to={`/series/nueva?base=${current.id}&modelo=${current.characterId}`}>Crear serie de continuidad</Link>}
-          {current.characterId && !current.level && <p className="foto-meta">Clasifica su nivel para poder crear una serie con esta foto.</p>}
-          {/* Instagram is public: only PUBLIC photos; unclassified ones say why; NSFW/EXPLICIT show nothing (the server also refuses). */}
-          {current.level === 'PUBLIC' && <button type="button" disabled={!urls[current.objectPath]} onClick={() => setExportFor(current.id)}>Exportar para Instagram</button>}
-          {!current.level && <p className="foto-meta">Clasifica su nivel para exportarla</p>}
-          {current.level === 'PUBLIC' && <InstagramVariants key={`igv-${current.id}`} client={client} variants={state.view.variants[current.id] ?? []} />}
-          {current.level === 'PUBLIC' && urls[current.objectPath] && <InstagramExportDialog key={`igd-${current.id}`} client={client} asset={current} imageUrl={urls[current.objectPath]}
-            open={exportFor === current.id} onClose={() => setExportFor(undefined)} onExported={() => void reload()} {...instagram} />}
-          <button type="button" onClick={() => setFocus(undefined)}>Cerrar</button>
+      <div className="foto-workspace">
+        <div className="foto-gallery">
+          {!shown.length && <p>No hay fotos con este filtro.</p>}
+          {groups.map((g) => <section key={g.day} aria-label={g.day}>
+            <h3 className="media-day">{g.day}</h3>
+            <div className="foto-grid media-grid" role="list">
+              {g.assets.map((a) => <button key={a.id} role="listitem" type="button" className={`foto-tile${hidden ? ' media-blur' : ''}`} aria-pressed={a.id === focus} aria-label={`Foto ${a.ariaFile ?? a.id}`} onClick={() => open(a.id)}>
+                <TileImage src={urls[a.objectPath]} alt={a.ariaFile ?? 'Foto archivada'} />
+                {!a.campaigns.length && <span className="foto-tag" aria-hidden="true">Sin campaña</span>}
+              </button>)}
+            </div>
+          </section>)}
         </div>
-      </article>}
-      {groups.map((g) => <section key={g.day} aria-label={g.day}>
-        <h3 className="media-day">{g.day}</h3>
-        <div className="foto-grid media-grid" role="list">
-          {g.assets.map((a) => <button key={a.id} role="listitem" type="button" className={`foto-tile${hidden ? ' media-blur' : ''}`} aria-pressed={a.id === focus} aria-label={`Foto ${a.ariaFile ?? a.id}`} onClick={() => setFocus(a.id)}>
-            <TileImage src={urls[a.objectPath]} alt={a.ariaFile ?? 'Foto archivada'} />
-            {!a.campaigns.length && <span className="foto-badge">Sin campaña</span>}
-          </button>)}
-        </div>
-      </section>)}
+        <InspectorShell wide={wide} open={!!current} labelledBy="media-inspector-title" label="Foto seleccionada" onClose={() => open(undefined)}>{inspector}</InspectorShell>
+      </div>
     </section>
+    {askHidden && <HiddenConfirm onConfirm={confirmHidden} onCancel={() => setAskHidden(false)} />}
   </main></>;
 }
 

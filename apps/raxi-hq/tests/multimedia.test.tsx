@@ -81,7 +81,7 @@ test('Multimedia page renders every archived photo read-only (no writes)', async
   assert.match(tiles[0].props['aria-label'], /mcp_seedream-2/, 'newest first');
   assert.deepEqual(calls, ['rpc:raxi_get_workspace'], 'only the workspace lookup RPC, no write RPCs');
   await act(async () => { tiles[2].props.onClick(); });
-  assert.match(JSON.stringify(view.toJSON()), /Campañas: Noches de archivo/);
+  assert.equal(view.root.findAll((n) => n.type === 'a' && n.props.href === '/fototeca?coleccion=c1' && [n.props.children].flat().join('') === 'Noches de archivo').length, 1);
 });
 
 test('Multimedia detail offers a continuity series from a loose photo, never from an unclassified one', async () => {
@@ -150,14 +150,11 @@ test('Instagram export button: PUBLIC only; unclassified explains why; NSFW show
   await openPhoto(r, '5');
   assert.equal(button(r, 'Exportar para Instagram'), undefined);
   assert.match(textOf(r), /Clasifica su nivel para exportarla/);
-  const g = globalThis as unknown as { window?: unknown };
-  const prev = g.window; g.window = { confirm: () => true };
-  try {
-    await act(async () => { button(r, '🔒 Ocultas · NSFW (1)').props.onClick(); });
-    await openPhoto(r, '4');
-    assert.equal(button(r, 'Exportar para Instagram'), undefined);
-    assert.doesNotMatch(textOf(r), /para exportarla|Exportar para Instagram/);
-  } finally { g.window = prev; }
+  await act(async () => { button(r, '🔒 Ocultas · NSFW (1)').props.onClick(); });
+  await act(async () => { button(r, 'Ver ocultas').props.onClick(); await tick(); });
+  await openPhoto(r, '4');
+  assert.equal(button(r, 'Exportar para Instagram'), undefined);
+  assert.doesNotMatch(textOf(r), /para exportarla|Exportar para Instagram/);
   act(() => r.unmount());
 });
 
@@ -309,4 +306,73 @@ test('Instagram export: in 4:5 a face centred at y≈1200 centres the crop (y = 
   // centre 1200 − 1440/2 = 480
   assert.deepEqual(JSON.parse(String(body.get('crop'))), { x: 0, y: 480, w: 1152, h: 1440 });
   act(() => r.unmount());
+});
+
+// ---- Archivo (diseño 2026-11-30): carga segura, filtros en la URL, panel con anterior/siguiente ----
+import { parseMediaSection } from '../src/portfolio/mediaModel';
+import { useLocation } from 'react-router-dom';
+
+function archiveClient(signed: string[][]) {
+  return {
+    rpc: async () => ({ data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null }),
+    from: (name: string) => ({ select: () => ({ eq: async () => ({ data: name === 'raxi_assets' ? assets : name === 'raxi_portfolio_items' ? items : collections, error: null }) }) }),
+    storage: { from: () => ({ createSignedUrls: async (paths: string[]) => { signed.push(paths); return { data: paths.map((p) => ({ path: p, signedUrl: 'https://signed.example/' + p })), error: null }; } }) },
+  } as unknown as SupabaseClient;
+}
+function Where() { const l = useLocation(); return <output data-search={l.search} />; }
+async function openArchive(client: SupabaseClient, url = '/multimedia') {
+  let r!: ReactTestRenderer;
+  await act(async () => { r = create(<MemoryRouter initialEntries={[url]}><MultimediaPage client={client} ownerId={owner} /><Where /></MemoryRouter>); await tick(); });
+  return r;
+}
+const signedFiles = (signed: string[][]) => signed.flat().map((p) => p.split('/')[1]);
+const archiveTiles = (r: ReactTestRenderer) => r.root.findAll((n) => n.type === 'button' && String(n.props['aria-label'] ?? '').startsWith('Foto ')).map((n) => n.props['aria-label'] as string);
+const where = (r: ReactTestRenderer) => r.root.findByType('output').props['data-search'] as string;
+
+test('media model: the section in the URL is only public or unclassified, never hidden', () => {
+  assert.equal(parseMediaSection('sinclasificar'), 'UNCLASSIFIED');
+  assert.equal(parseMediaSection('publicas'), 'PUBLIC');
+  assert.equal(parseMediaSection('ocultas'), 'PUBLIC');
+  assert.equal(parseMediaSection(null), 'PUBLIC');
+  assert.deepEqual(buildMedia(ws, assets, items, collections).assets.find((a) => a.id === 'a1')!.campaignRefs, [{ id: 'c1', title: 'Noches de archivo' }]);
+});
+
+test('Archivo: on «Públicas» only public photos are signed; hidden ones only after «Ver ocultas», and dropped on leaving', async () => {
+  const signed: string[][] = [];
+  const r = await openArchive(archiveClient(signed));
+  assert.deepEqual(signedFiles(signed).sort(), ['a1', 'a2', 'a3'], 'no NSFW or unclassified URL is requested');
+  await act(async () => { button(r, '🔒 Ocultas · NSFW (1)').props.onClick(); });
+  assert.ok(button(r, 'Ver ocultas'), 'own confirmation dialog');
+  await act(async () => { button(r, 'Cancelar').props.onClick(); await tick(); });
+  assert.ok(!signedFiles(signed).includes('a4'), 'cancel signs nothing');
+  assert.equal(archiveTiles(r).length, 3);
+  await act(async () => { button(r, '🔒 Ocultas · NSFW (1)').props.onClick(); });
+  await act(async () => { button(r, 'Ver ocultas').props.onClick(); await tick(); });
+  assert.ok(signedFiles(signed).includes('a4'));
+  assert.deepEqual(archiveTiles(r), ['Foto mcp_seedream-4.jpg']);
+  assert.doesNotMatch(where(r), /ocultas/, 'hidden never goes to the URL');
+  await act(async () => { button(r, 'Públicas (3)').props.onClick(); await tick(); });
+  assert.ok(!JSON.stringify(r.toJSON()).includes('/a4/'), 'hidden URLs are dropped');
+});
+
+test('Archivo: filters and the open photo live in the URL; ?nivel=ocultas opens Públicas', async () => {
+  const r = await openArchive(archiveClient([]), '/multimedia?modelo=vesper-corvus&foto=a1');
+  assert.deepEqual(archiveTiles(r), ['Foto mcp_seedream-2.jpg', 'Foto mcp_seedream-1.jpg']);
+  assert.equal(r.root.findAll((n) => n.type === 'article').length, 1);
+  await act(async () => { button(r, 'Sin campaña').props.onClick(); await tick(); });
+  assert.match(where(r), /suelta=1/);
+  const h = await openArchive(archiveClient([]), '/multimedia?nivel=ocultas');
+  assert.equal(archiveTiles(h).length, 3, 'public section');
+  const u = await openArchive(archiveClient([]), '/multimedia?nivel=sinclasificar');
+  assert.deepEqual(archiveTiles(u), ['Foto mcp_seedream-5.jpg']);
+});
+
+test('Archivo inspector: previous / next follow the filter; campaigns link to the Fototeca', async () => {
+  const r = await openArchive(archiveClient([]), '/multimedia?foto=a2');
+  const navTo = async (label: RegExp) => { await act(async () => { r.root.findAll((n) => n.type === 'button' && label.test([n.props.children].flat().join('')))[0].props.onClick(); await tick(); }); };
+  await navTo(/Siguiente/);
+  await navTo(/Siguiente/);
+  assert.match(where(r), /foto=a1/);
+  const link = r.root.findAll((n) => n.type === 'a' && n.props.href === '/fototeca?coleccion=c1');
+  assert.equal(link.length, 1);
 });

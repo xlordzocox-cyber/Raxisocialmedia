@@ -12,6 +12,8 @@ export const sectionOf = (level: ContentLevel | null): MediaSection => (level ==
 export interface MediaAsset {
   id: string; level: ContentLevel | null; objectPath: string; mimeType: string; byteSize: number; sha256: string;
   ariaFile: string | null; characterId: string | null; createdAt: string; campaigns: string[];
+  /** Same campaigns with their Fototeca id, for a verifiable link. */
+  campaignRefs: { id: string; title: string }[];
 }
 /** Instagram export derived from an original (raxi_assets row with metadata.purpose 'instagram' and parent_asset_id). */
 export interface IgVariant { id: string; objectPath: string; format: IgFormat; createdAt: string }
@@ -31,12 +33,15 @@ export function buildMedia(workspaceId: string, rawAssets: unknown, rawItems: un
     titles.set(str(c.id, 64), str(c.title, 160));
   }
   const campaignsOf = new Map<string, Set<string>>();
+  const refsOf = new Map<string, Map<string, string>>();
   for (const i of rawItems as Record<string, unknown>[]) {
     if (i.workspace_id !== workspaceId) throw new Error('Multimedia: publicación ajena');
     const assetId = soft(i.asset_id, 64); const title = titles.get(String(i.collection_id));
     if (!assetId || !title) continue;
     if (!campaignsOf.has(assetId)) campaignsOf.set(assetId, new Set());
     campaignsOf.get(assetId)!.add(title);
+    if (!refsOf.has(assetId)) refsOf.set(assetId, new Map());
+    refsOf.get(assetId)!.set(String(i.collection_id), title);
   }
   const metaOf = (a: Record<string, unknown>) => (a.metadata && typeof a.metadata === 'object' ? a.metadata : {}) as Record<string, unknown>;
   const isVariant = (a: Record<string, unknown>) => metaOf(a).purpose === 'instagram';
@@ -54,6 +59,7 @@ export function buildMedia(workspaceId: string, rawAssets: unknown, rawItems: un
       id, level: LEVELS.has(meta.content_level as ContentLevel) ? meta.content_level as ContentLevel : null, objectPath: path, mimeType: str(a.mime_type, 64), byteSize: Number(a.byte_size), sha256: sha,
       ariaFile: soft(meta.aria_file, 200) ?? soft(a.external_asset_id, 200), characterId: soft(meta.character_id, 64),
       createdAt: str(a.created_at, 64), campaigns: [...(campaignsOf.get(id) ?? [])].sort(),
+      campaignRefs: [...(refsOf.get(id) ?? new Map()).entries()].map(([cid, title]) => ({ id: cid, title })).sort((x, y) => x.title.localeCompare(y.title)),
     };
   }).filter((a) => a.mimeType.startsWith('image/'));
   assets.sort((x, y) => y.createdAt.localeCompare(x.createdAt));
@@ -98,3 +104,6 @@ export function groupByDay(assets: MediaAsset[], timeZone?: string): { day: stri
 
 export const characterLabel = (id: string): string =>
   ({ 'vesper-corvus': 'Vesper Corvus', 'raxi-vox': 'Raxi Vox' } as Record<string, string>)[id] ?? id;
+
+/** Section from the URL. Hidden (NSFW / EXPLICIT) is never read from a link: it always needs an explicit confirmation. */
+export const parseMediaSection = (v: string | null): MediaSection => (v === 'sinclasificar' ? 'UNCLASSIFIED' : 'PUBLIC');
