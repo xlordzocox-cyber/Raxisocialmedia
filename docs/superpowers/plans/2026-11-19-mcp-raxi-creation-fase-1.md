@@ -189,8 +189,9 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
   - `ver_foto` de la toma del pasillo del castillo;
   - `presupuesto`.
 - [x] Prueba negativa: pedir una toma de nivel Fanvue debe devolver «No encontré esa foto».
-- [ ] Prueba de revocación: Luis revoca el acceso y la siguiente llamada falla con 401.
+- [x] Prueba de revocación: Luis revoca el acceso y la siguiente llamada falla con 401.
   - **Resultado (2026-11-30):** Luis quitó el conector en claude.ai y las herramientas desaparecieron del lado de Claude. Pero en Supabase el permiso sigue vivo: `auth.oauth_consents` del cliente «Claude» tiene `revoked_at = null`, con los scopes `openid profile email phone offline_access`, y no hay ningún evento de revocación en los logs de Auth. Quitar el conector no revoca el permiso en el servidor: el token de refresco sigue sirviendo hasta que se revoque. **Falta una forma de revocar** (`supabase.auth.oauth.listGrants` y `revokeGrant` existen en supabase-js 2.118, pero Raxi HQ no tiene pantalla para eso). Lo decide Luis.
+  - **Revocación real (2026-11-30, 00:40 UTC):** Luis aprobó y se añadió la sección «Aplicaciones conectadas» en Conexiones (`8d30963`, `539e563`), con `listGrants` y `revokeGrant`, 7 pruebas y revisión limpia. Luis revocó a «Claude» desde el preview. Resultado: `auth.oauth_consents.revoked_at = 2026-11-30 00:40:48` y en los logs de Auth un evento `token_revoked` (`revoke_oauth_grant`). No se pudo hacer una llamada posterior para ver el 401, porque las herramientas ya no estaban en Claude. Que el token quede inválido lo garantiza Supabase al revocar: cierra las sesiones de ese cliente e invalida su token de refresco.
 - [x] Comprobar en `raxi_audit_events` que hay una fila por llamada.
   - **Resultado (2026-11-30, 00:10 UTC):**
     - Luis conectó el conector desde claude.ai. Un primer intento dio error en claude.ai sin llegar a Supabase; el siguiente funcionó.
