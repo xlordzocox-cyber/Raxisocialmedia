@@ -6,6 +6,8 @@ import { callSheet, DEFAULT_MODEL, STATUS_LABEL, usd } from '../creator/creatorM
 import { CHANNELS, CHANNEL_LABEL, isAdultChannel, seriesBusy, validScenes, type Channel, type SeriesQuote, type SeriesView } from './seriesModel';
 import '../talent/talent.css';
 import '../creator/creator.css';
+import { BackLink, ToolStep, ToolSummary } from '../tools/ToolParts';
+import { characterLabel } from '../portfolio/mediaModel';
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
   <AgencyHeader section="Series" />
@@ -51,21 +53,26 @@ export function NewSeriesPage({ client, characterId, baseAssetId }: { client: Su
   const canStart = !busy && quote !== null && attest && validScenes(scenes) && (!adult || nsfw);
 
   return <Shell>
-    <section className="agency-hero"><p className="agency-eyebrow"><Link to="/fototeca">Fototeca</Link></p>
+    <section className="agency-hero"><BackLink to="/fototeca">Fototeca</BackLink>
       <h1>Nueva serie de continuidad</h1>
       <p className="agency-lead">Mismo momento que la foto base: misma ropa, peinado, maquillaje, lugar y luz. Cada escena es una foto nueva.</p>
       <p className="agency-meta">Escribe solo qué cambia (pose, gesto, encuadre). Si la base es una selfie en espejo, dilo: «misma selfie en el espejo, ahora sentada en la cama» o «sin espejo, foto tomada por otra persona».</p></section>
     <section className="agency-section creator" aria-label="Serie nueva">
-      <div className="creator-sources">{baseUrl ? <img src={baseUrl} alt="Foto base de la serie" style={{ maxWidth: 240, borderRadius: 12 }} /> : <p className="agency-meta">Cargando la foto base…</p>}</div>
+      <ToolStep n={1} title="Foto base y nombre">
+      <div className="creator-sources">{baseUrl ? <img src={baseUrl} alt="Foto base de la serie" className="tool-ref" /> : <p className="agency-meta">Cargando la foto base…</p>}</div>
       <label htmlFor="series-title">Nombre de la serie</label>
       <input id="series-title" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ej.: Habitación, noche" />
+      </ToolStep>
+      <ToolStep n={2} title="Canal">
       <label htmlFor="series-channel">Canal</label>
       <select id="series-channel" value={channel} disabled={busy} onChange={(e) => setChannel(e.target.value as Channel)}>
         {CHANNELS.map((c) => <option key={c} value={c} disabled={quote ? !quote.channels.includes(c) : false}>{CHANNEL_LABEL[c]}</option>)}
       </select>
       {adult && <label className="talent-switch"><input id="series-nsfw" type="checkbox" role="switch" checked={nsfw} onChange={(e) => setNsfw(e.target.checked)} /> NSFW · las escenas de Fanvue las escribes tú</label>}
+      </ToolStep>
+      <ToolStep n={3} title="Escenas (2 a 6, una por foto)">
+      {adult && !nsfw && <p className="agency-meta">Enciende NSFW para escribir las escenas de Fanvue.</p>}
       {(!adult || nsfw) && <div>
-        <h3>Escenas (2 a 6, una por foto)</h3>
         {scenes.map((s, i) => <div key={i} className="talent-actions">
           <textarea aria-label={`Escena ${i + 1}`} rows={2} maxLength={300} value={s} disabled={busy} onChange={(e) => setScenes((x) => x.map((y, j) => (j === i ? e.target.value : y)))}
             placeholder={adult ? 'Escribe tú esta escena' : 'Ej.: sentada en la cama mirando el teléfono'} />
@@ -73,12 +80,15 @@ export function NewSeriesPage({ client, characterId, baseAssetId }: { client: Su
         </div>)}
         {scenes.length < 6 && <button type="button" disabled={busy} onClick={() => setScenes((x) => [...x, ''])}>Añadir escena</button>}
       </div>}
+      </ToolStep>
+      <ToolStep n={4} title="Confirmar y crear">
       <label className="creator-attest"><input id="series-attest" type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> Es un personaje creado con IA: no es la imagen de otra persona real.</label>
-      <div className="talent-actions">
+      <ToolSummary facts={[['Modelo', characterLabel(characterId)], ['Canal', CHANNEL_LABEL[channel]], ['Nivel', adult ? 'Fanvue' : 'Público'], ['Fotos', String(scenes.filter((s) => s.trim()).length)]]}
+        meter={quote ? `${usd(quote.perPhotoMills)} por foto · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
+        reason={!validScenes(scenes) ? 'Escribe entre 2 y 6 escenas para ver el costo.' : adult && !nsfw ? 'Enciende NSFW para crear una serie de Fanvue.' : !quote ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={notice}>
         <button type="button" id="series-start" disabled={!canStart} onClick={() => { void start(); }}>{`Crear serie${quote ? ` · ${usd(quote.totalMills)}` : ''}`}</button>
-        {quote && <span className="creator-meter">{usd(quote.perPhotoMills)} por foto · Gastado este mes: {usd(quote.spentMills)} de {usd(quote.capMills)}</span>}
-      </div>
-      {notice && <p role="alert" className="agency-meta">{notice}</p>}
+      </ToolSummary>
+      </ToolStep>
     </section>
   </Shell>;
 }
@@ -108,12 +118,12 @@ export function SeriesDetailPage({ client, seriesId, pollMs = 3000 }: { client: 
   const cost = view.takes[0]?.costMills ?? 0;
 
   return <Shell>
-    <section className="agency-hero"><p className="agency-eyebrow"><Link to="/fototeca">Fototeca</Link></p>
+    <section className="agency-hero"><BackLink to="/fototeca">Fototeca</BackLink>
       <h1>Serie de continuidad</h1><p className="agency-lead">{CHANNEL_LABEL[view.channel]} · {view.scenes.length} fotos nuevas</p></section>
     <section className="agency-section creator" aria-label="Fotos de la serie">
       {adult && <label className="talent-switch"><input id="series-detail-nsfw" type="checkbox" role="switch" checked={nsfw} onChange={(e) => setNsfw(e.target.checked)} /> NSFW</label>}
       {hidden ? <p className="agency-meta">Serie de Fanvue: enciende NSFW para verla.</p> : <>
-        <img src={view.baseUrl} alt="Foto base" style={{ maxWidth: 200, borderRadius: 12 }} />
+        <img src={view.baseUrl} alt="Foto base" className="tool-ref" />
         <ul className="creator-views">{view.scenes.map((scene, i) => {
           const shot = i + 1;
           const takes = view.takes.filter((t) => t.shot === shot);

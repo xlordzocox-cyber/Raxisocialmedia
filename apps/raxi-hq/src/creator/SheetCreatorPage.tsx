@@ -7,6 +7,7 @@ import type { TalentProfile } from '../talent/talentModel';
 import { DEFAULT_MODEL, serverMessage, STATUS_LABEL, VIEWS, VIEW_LABEL, anchorReady, callSheet, isBusy, usd, viewCost, type Quote, type SheetLevel, type SheetRun, type SheetView } from './creatorModel';
 import '../talent/talent.css';
 import './creator.css';
+import { BackLink, ToolStep, ToolSummary } from '../tools/ToolParts';
 
 type Talent = { profile: TalentProfile; urls: Record<string, string> };
 type Notice = { kind: 'ok' | 'error'; text: string } | undefined;
@@ -29,7 +30,7 @@ export function SheetCreatorPage({ client, ownerId, characterId, pollMs = 3000 }
 
   return <div className="agency">{header}
     <main className="agency-main">
-      <section className="agency-hero"><p className="agency-eyebrow"><Link to={`/talento/${characterId}`}>{profile.name}</Link></p>
+      <section className="agency-hero"><BackLink to={`/talento/${characterId}`}>{profile.name}</BackLink>
         <h1>Crear ficha 360</h1>
         <p className="agency-lead">Sube sus fotos, revisa el costo y crea. Primero sale la cara de frente; con ella se generan solas las demás vistas.</p></section>
       <SheetSection client={client} characterId={characterId} level="GENERAL" talent={talent} onChange={reload} pollMs={pollMs} />
@@ -110,8 +111,7 @@ function SheetSection({ client, characterId, level, talent, onChange, pollMs }: 
     <h2>{level === 'ADULT' ? 'Ficha adulta · NSFW, solo Fanvue' : 'Ficha general · con ropa'}</h2>
     <p className="agency-meta">Modelo: Seedream 5.5 (WaveSpeed) · 1k{level === 'ADULT' ? ' · basada en la cara y el cuerpo de frente de la ficha general' : ''}</p>
 
-    {level === 'GENERAL' && <div className="creator-sources">
-      <h3>Sus fotos (1 a 3)</h3>
+    {level === 'GENERAL' && <ToolStep n={1} title="Sus fotos (1 a 3)"><div className="creator-sources">
       {sources.length === 0 && <p className="agency-meta">Todavía no hay fotos de la modelo.</p>}
       <ul>{sources.map((s) => <li key={s.id}><label className="talent-ref">
         {talent.urls[s.objectPath] ? <img src={talent.urls[s.objectPath]} alt="Foto de la modelo" loading="lazy" /> : <div className="talent-missing">Sin vista previa</div>}
@@ -119,19 +119,23 @@ function SheetSection({ client, characterId, level, talent, onChange, pollMs }: 
           onChange={(e) => setSelected((x) => (e.target.checked ? [...x, s.id] : x.filter((y) => y !== s.id)))} /> Usar</span></label></li>)}</ul>
       <label htmlFor="source-file">Subir otra foto suya</label>
       <input id="source-file" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { void upload('SOURCE', e.target.files?.[0]); }} />
-    </div>}
+    </div></ToolStep>}
 
-    {level === 'ADULT' && <div>
+    {level === 'ADULT' && <ToolStep n={1} title="Plantilla (opcional)"><div>
       <label htmlFor="adult-template">Plantilla de la ficha adulta (opcional; vacía usa el desnudo artístico neutral por defecto)</label>
       <textarea id="adult-template" rows={3} maxLength={1500} value={adultTemplate} disabled={busy} onChange={(e) => setAdultTemplate(e.target.value)} />
-    </div>}
+    </div></ToolStep>}
 
+    <ToolStep n={2} title="Crear">
     <label className="creator-attest"><input id={`${prefix}-attest`} type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> Es un personaje creado con IA: no es la imagen de otra persona real.</label>
-    <div className="talent-actions">
+    <ToolSummary facts={[['Modelo', talent.profile.name], ['Ficha', level === 'ADULT' ? 'Adulta · solo Fanvue' : 'General · Público'], ['Generador', 'Seedream 5.5 · 1k']]}
+      meter={quote ? `Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
+      reason={level === 'GENERAL' && selected.length === 0 ? 'Elige al menos una foto para ver el costo.' : isBusy(run) ? 'Hay una ficha en curso; espera a que termine.' : !quote ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined}
+      error={notice?.kind === 'error' ? notice.text : undefined}>
       <button type="button" id={`${prefix}-start`} disabled={!canStart} onClick={() => { void start(); }}>{startLabel}</button>
-      {quote && <span className="creator-meter">Gastado este mes: {usd(quote.spentMills)} de {usd(quote.capMills)}</span>}
-    </div>
-    {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className="agency-meta">{notice.text}</p>}
+    </ToolSummary>
+    {notice?.kind === 'ok' && <p role="status" className="agency-meta">{notice.text}</p>}
+    </ToolStep>
 
     {run && <ul className="creator-views">{VIEWS[level].map((view) => {
       const takes = run.takes.filter((t) => t.view === view);

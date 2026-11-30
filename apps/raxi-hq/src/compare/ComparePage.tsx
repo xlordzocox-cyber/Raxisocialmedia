@@ -8,6 +8,7 @@ import { TALENT_ROSTER } from '../agency/agencyModel';
 import { callSheet, STATUS_LABEL, usd, type TakeStatus } from '../creator/creatorModel';
 import '../talent/talent.css';
 import '../creator/creator.css';
+import { BackLink, ToolStep, ToolSummary } from '../tools/ToolParts';
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
   <AgencyHeader section="Comparar" />
@@ -60,11 +61,12 @@ export function NewComparePage({ client, characterId }: { client: SupabaseClient
   };
 
   return <Shell>
-    <section className="agency-hero"><p className="agency-eyebrow"><Link to={`/talento/${characterId}`}>{NAMES[characterId] ?? characterId}</Link></p>
+    <section className="agency-hero"><BackLink to={`/talento/${characterId}`}>{NAMES[characterId] ?? characterId}</BackLink>
       <h1>Comparar modelos</h1>
       <p className="agency-lead">La misma cara y el mismo texto van a Seedream 5.5 y a FLUX-PuLID. Ves cada par como «A» y «B» sin saber cuál es cuál, votas qué foto se parece más a {NAMES[characterId] ?? 'la modelo'} y luego revelas.</p>
       <p className="agency-meta">Solo escenas públicas. Es una prueba: estas fotos no se archivan.</p></section>
     <section className="agency-section creator" aria-label="Escenas">
+      <ToolStep n={1} title="Escenas">
       {scenes.map((s, i) => <div key={i}>
         <label htmlFor={`cmp-scene-${i}`}>Escena {i + 1}</label>
         <textarea id={`cmp-scene-${i}`} rows={2} maxLength={300} value={s} disabled={busy} onChange={(e) => setScenes((all) => all.map((x, j) => (j === i ? e.target.value : x)))} />
@@ -73,13 +75,16 @@ export function NewComparePage({ client, characterId }: { client: SupabaseClient
         {scenes.length < 3 && <button type="button" disabled={busy} onClick={() => setScenes((all) => [...all, ''])}>Añadir escena</button>}
         {scenes.length > 1 && <button type="button" disabled={busy} onClick={() => setScenes((all) => all.slice(0, -1))}>Quitar la última</button>}
       </div>
+      </ToolStep>
+      <ToolStep n={2} title="Confirmar y comparar">
       <label className="creator-attest"><input id="cmp-attest" type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> {NAMES[characterId] ?? 'La modelo'} es un personaje creado con IA y no la imagen de una persona real.</label>
-      <div className="talent-actions">
+      <ToolSummary facts={[['Modelo', NAMES[characterId] ?? characterId], ['Nivel', 'Público'], ['Fotos', String(clean.length * 2)]]}
+        meter={quote ? `${usd(quote.perSceneMills)} por escena (2 fotos) · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
+        reason={!clean.length ? 'Escribe al menos una escena.' : !quote ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={notice}>
         <button type="button" id="cmp-start" disabled={busy || !attest || !quote || !clean.length} onClick={() => { void start(); }}>
           {`Comparar ${clean.length === 1 ? '1 escena' : `${clean.length} escenas`}${quote ? ` · ${usd(quote.totalMills)}` : ''}`}</button>
-        {quote && <span className="creator-meter">{`${usd(quote.perSceneMills)} por escena (2 fotos) · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}`}</span>}
-      </div>
-      {notice && <p role="alert" className="agency-meta">{notice}</p>}
+      </ToolSummary>
+      </ToolStep>
     </section>
   </Shell>;
 }
@@ -108,14 +113,14 @@ export function CompareDetailPage({ client, testId, pollMs = 3000 }: { client: S
     <span className="agency-meta">{label}{p?.error ? ` · ${p.error}` : ''}</span></div>;
 
   return <Shell>
-    <section className="agency-hero"><p className="agency-eyebrow"><Link to={`/comparar?modelo=${view.character}`}>Otra comparación</Link></p>
+    <section className="agency-hero"><BackLink to={`/comparar?modelo=${view.character}`}>Otra comparación</BackLink>
       <h1>Comparar modelos · {NAMES[view.character] ?? view.character}</h1>
       <p className="agency-lead">{view.revealed ? 'Modelos revelados.' : 'Vota cada escena sin saber qué modelo hizo cada foto.'}</p></section>
     <section className="agency-section creator" aria-label="Comparación">
-      <div><p className="agency-meta">Referencia (cara de la ficha general)</p><img src={view.faceUrl} alt="Cara de referencia" style={{ maxWidth: 160, borderRadius: 12 }} /></div>
+      <div><p className="agency-meta">Referencia (cara de la ficha general)</p><img src={view.faceUrl} alt="Cara de referencia" className="tool-ref tool-ref-sm" /></div>
       <ul className="creator-views">{view.scenes.map((s) => <li key={s.scene} className="creator-view">
         <h3>Escena {s.scene}</h3><p className="agency-meta">{s.text}</p>
-        <div className="creator-takes">{photo(s.A, view.revealed ? `A · ${s.modelA}` : 'A')}{photo(s.B, view.revealed ? `B · ${s.modelB}` : 'B')}</div>
+        <div className="creator-takes compare-pair">{photo(s.A, view.revealed ? `A · ${s.modelA}` : 'A')}{photo(s.B, view.revealed ? `B · ${s.modelB}` : 'B')}</div>
         <div className="talent-actions">{(Object.keys(VOTE_LABEL) as (keyof typeof VOTE_LABEL)[]).map((v) =>
           <button key={v} type="button" aria-pressed={s.vote === v} disabled={busy || view.revealed || !s.A?.previewUrl || !s.B?.previewUrl}
             onClick={() => { void act({ action: 'MODELTEST_VOTE', scene: s.scene, vote: v }); }}>{s.vote === v ? `✓ ${VOTE_LABEL[v]}` : VOTE_LABEL[v]}</button>)}</div>

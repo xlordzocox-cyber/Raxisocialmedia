@@ -7,6 +7,7 @@ import { CHANNEL_LABEL, CHANNEL_LEVEL, CHECKLIST_LABEL, DEFAULT_STYLE, levelTag,
   type Channel, type Prepared, type PromptMode, type RecreateQuote, type RecreateView, type Style } from './recreateModel';
 import '../talent/talent.css';
 import '../creator/creator.css';
+import { BackLink, ToolStep, ToolSummary } from '../tools/ToolParts';
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
   <AgencyHeader section="Recrear" />
@@ -75,23 +76,17 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
   const tag = levelTag(channel);
 
   return <Shell>
-    <section className="agency-hero"><p className="agency-eyebrow"><Link to={`/talento/${characterId}`}>{NAMES[characterId] ?? characterId}</Link></p>
+    <section className="agency-hero"><BackLink to={`/talento/${characterId}`}>{NAMES[characterId] ?? characterId}</BackLink>
       <h1>Recrear una foto</h1>
       <p className="agency-lead">Sube una foto que te guste. El prompter toma su pose, ropa, lugar y luz, y la rehace con {NAMES[characterId] ?? 'la modelo'}. Nunca copia la cara de la persona de la foto.</p>
       <p className="agency-meta">Usa fotos generadas con IA o de pose; no la imagen de una persona real para suplantarla. En Fanvue, el prompter escribe solo ambiente, pose, luz y encuadre; el vestuario y la parte adulta los escribes tú.</p></section>
     <section className="agency-section creator" aria-label="Recrear">
+      <ToolStep n={1} title="Foto objetivo">
       <label htmlFor="rc-file">Foto objetivo</label>
       <input id="rc-file" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); }} />
-      {(prepared?.objectiveUrl ?? image) && <img src={prepared?.objectiveUrl ?? image!} alt="Foto objetivo" style={{ maxWidth: 240, borderRadius: 12 }} />}
-      <label htmlFor="rc-mode">Prompt</label>
-      <select id="rc-mode" value={mode} disabled={busy} onChange={(e) => onMode(e.target.value as PromptMode)}>
-        <option value="PROMPTER">Con el prompter ({PROMPTER_ESTIMATE})</option>
-        <option value="MANUAL">Lo escribo yo (sin coste de prompter)</option>
-      </select>
-      {!manual && <>
-        <label htmlFor="rc-scene">Indicaciones (opcional; mandan sobre la foto)</label>
-        <textarea id="rc-scene" rows={2} maxLength={1000} value={scene} disabled={busy} onChange={(e) => setScene(e.target.value)} placeholder="Ej.: de noche, con su collar de cruz, en una biblioteca" />
-      </>}
+      {(prepared?.objectiveUrl ?? image) && <img src={prepared?.objectiveUrl ?? image!} alt="Foto objetivo" className="tool-ref" />}
+      </ToolStep>
+      <ToolStep n={2} title="Estilo y canal">
       <div className="talent-actions">
         <label htmlFor="rc-style">Estilo</label>
         <select id="rc-style" value={style} disabled={busy} onChange={(e) => { setStyle(e.target.value as Style); setPrepared(null); setPrompt(''); }}>
@@ -102,6 +97,17 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
           {(Object.keys(CHANNEL_LABEL) as Channel[]).map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}
         </select>
       </div>
+      </ToolStep>
+      <ToolStep n={3} title="Prompt">
+      <label htmlFor="rc-mode">Prompt</label>
+      <select id="rc-mode" value={mode} disabled={busy} onChange={(e) => onMode(e.target.value as PromptMode)}>
+        <option value="PROMPTER">Con el prompter ({PROMPTER_ESTIMATE})</option>
+        <option value="MANUAL">Lo escribo yo (sin coste de prompter)</option>
+      </select>
+      {!manual && <>
+        <label htmlFor="rc-scene">Indicaciones (opcional; mandan sobre la foto)</label>
+        <textarea id="rc-scene" rows={2} maxLength={1000} value={scene} disabled={busy} onChange={(e) => setScene(e.target.value)} placeholder="Ej.: de noche, con su collar de cruz, en una biblioteca" />
+      </>}
       <div className="talent-actions">
         {manual
           ? <button type="button" id="rc-upload" disabled={busy || !image || Boolean(prepared)} onClick={() => { void upload(); }}>Usar esta foto</button>
@@ -109,7 +115,9 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
             {`${prepared ? 'Rehacer prompt' : 'Preparar prompt'} · ${PROMPTER_ESTIMATE}`}</button>}
         {promptSpent > 0 && <span className="creator-meter">{`Prompter en esta foto: ${usd(promptSpent)}`}</span>}
       </div>
-      {prepared && <div>
+      {!prepared && notice && <p role="alert" className="agency-meta">{notice}</p>}
+      </ToolStep>
+      {prepared && <ToolStep n={4} title="Revisar y crear"><div>
         {!manual && <p className="agency-meta">{prepared.summary}</p>}
         {prepared.warnings.map((w) => <p key={w} className="agency-meta">⚠️ {w}</p>)}
         {manual && <p className="agency-meta">Escribe entre la apertura y el cierre: vestuario, accesorios, pelo y maquillaje, pose, expresión, lugar, luz, cámara, encuadre y piel. La foto objetivo solo da la pose y el encuadre si no dices otra cosa.</p>}
@@ -131,12 +139,12 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
           {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         <label className="creator-attest"><input id="rc-attest" type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> {NAMES[characterId] ?? 'La modelo'} es un personaje creado con IA{adult ? ', claramente adulta,' : ''} y no se copia la identidad de la persona de la foto objetivo.</label>
-        <div className="talent-actions">
+        <ToolSummary facts={[['Modelo', NAMES[characterId] ?? characterId], ['Canal', CHANNEL_LABEL[channel]], ['Nivel', tag ?? 'Público'], ['Fotos', String(variants)]]}
+          meter={quote ? `${usd(quote.perPhotoMills)} por foto · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
+          reason={!quote ? 'Calculando el costo…' : !prompt.trim() ? 'El prompt no puede quedar vacío.' : adult && !adultText.trim() ? 'Escribe el vestuario y la parte adulta.' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={notice}>
           <button type="button" id="rc-start" disabled={!canStart} onClick={() => { void start(); }}>{`Crear ${variants === 1 ? '1 foto' : `${variants} fotos`}${quote ? ` · ${usd(quote.totalMills)}` : ''}${tag ? ` · ${tag}` : ''}`}</button>
-          {quote && <span className="creator-meter">{usd(quote.perPhotoMills)} por foto · Gastado este mes: {usd(quote.spentMills)} de {usd(quote.capMills)}</span>}
-        </div>
-      </div>}
-      {notice && <p role="alert" className="agency-meta">{notice}</p>}
+        </ToolSummary>
+      </div></ToolStep>}
     </section>
   </Shell>;
 }
@@ -162,10 +170,10 @@ export function RecreateDetailPage({ client, recreationId, pollMs = 3000 }: { cl
   const cost = view.takes[0]?.costMills ?? 0;
 
   return <Shell>
-    <section className="agency-hero"><p className="agency-eyebrow"><Link to={`/recrear?modelo=${view.character}`}>Recrear otra</Link></p>
+    <section className="agency-hero"><BackLink to={`/recrear?modelo=${view.character}`}>Recrear otra</BackLink>
       <h1>Recreación · {NAMES[view.character] ?? view.character}</h1><p className="agency-lead">{levelTag(view.channel) ?? CHANNEL_LABEL[view.channel]} · {STYLE_LABEL[view.style]}</p></section>
     <section className="agency-section creator" aria-label="Versiones">
-      <img src={view.objectiveUrl} alt="Foto objetivo" style={{ maxWidth: 200, borderRadius: 12 }} />
+      <img src={view.objectiveUrl} alt="Foto objetivo" className="tool-ref" />
       <details><summary>Prompt</summary><p className="agency-meta">{view.prompt}</p></details>
       <ul className="creator-views">{Array.from({ length: view.variants }, (_, i) => i + 1).map((variant) => {
         const takes = view.takes.filter((t) => t.variant === variant);
