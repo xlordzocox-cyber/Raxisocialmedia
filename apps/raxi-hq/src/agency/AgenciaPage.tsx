@@ -69,7 +69,7 @@ export function AgenciaPage({ client, ownerId }: { client: SupabaseClient; owner
 
         <section aria-labelledby="ag-toca" className="agency-section">
           <h2 id="ag-toca">Te toca</h2>
-          {state.view.pending.length === 0 ? <p className="agency-empty">Todo lo pendiente está decidido.</p> : <ul className="agency-cards">
+          {state.view.pending.length === 0 ? <p className="agency-empty">Todo lo pendiente está decidido.</p> : <ul className="agency-cards agency-queue">
             {(showAll ? state.view.pending : state.view.pending.slice(0, QUEUE)).map((p) => <li key={p.itemId} className="agency-card agency-pending">
               {p.previewPath && state.urls[p.previewPath]
                 ? <img src={state.urls[p.previewPath]} alt="" className="agency-thumb" loading="lazy" decoding="async" />

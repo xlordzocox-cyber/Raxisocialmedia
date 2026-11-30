@@ -1,5 +1,5 @@
 .talent-roster, .talent-angles, .talent-history { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
-.talent-roster { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.talent-roster { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 320px)); }
 .talent-name { font-family: var(--font-display); font-weight: 400; font-size: var(--text-2xl); margin: 0; }
 .talent-angles { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .talent-angle { display: flex; flex-direction: column; gap: var(--space-2); }
