@@ -1,3 +1,5 @@
+import { IG_FORMATS, type IgFormat } from '../instagram/exportModel';
+
 // Multimedia: every archived original of the workspace (like Aria "Mis creaciones"), newest first.
 // Pure, validated read model: rows come from RLS-scoped owner reads; malformed or foreign rows are rejected.
 
@@ -11,7 +13,9 @@ export interface MediaAsset {
   id: string; level: ContentLevel | null; objectPath: string; mimeType: string; byteSize: number; sha256: string;
   ariaFile: string | null; characterId: string | null; createdAt: string; campaigns: string[];
 }
-export interface MediaView { assets: MediaAsset[]; characters: string[] }
+/** Instagram export derived from an original (raxi_assets row with metadata.purpose 'instagram' and parent_asset_id). */
+export interface IgVariant { id: string; objectPath: string; format: IgFormat; createdAt: string }
+export interface MediaView { assets: MediaAsset[]; characters: string[]; variants: Record<string, IgVariant[]> }
 
 const str = (v: unknown, max: number): string => {
   if (typeof v !== 'string' || v.length > max) throw new Error('Multimedia: dato inválido');
@@ -34,8 +38,11 @@ export function buildMedia(workspaceId: string, rawAssets: unknown, rawItems: un
     if (!campaignsOf.has(assetId)) campaignsOf.set(assetId, new Set());
     campaignsOf.get(assetId)!.add(title);
   }
-  // Identity references (Talento) are working material, not archive photos.
-  const assets = (rawAssets as Record<string, unknown>[]).filter((a) => a.kind !== 'REFERENCE').map((a): MediaAsset => {
+  const metaOf = (a: Record<string, unknown>) => (a.metadata && typeof a.metadata === 'object' ? a.metadata : {}) as Record<string, unknown>;
+  const isVariant = (a: Record<string, unknown>) => metaOf(a).purpose === 'instagram';
+  const rows = rawAssets as Record<string, unknown>[];
+  // Identity references (Talento) are working material, not archive photos; Instagram variants hang under their original.
+  const assets = rows.filter((a) => a.kind !== 'REFERENCE' && !isVariant(a)).map((a): MediaAsset => {
     if (a.workspace_id !== workspaceId) throw new Error('Multimedia: asset ajeno');
     const path = str(a.object_path, 400);
     if (path.split('/')[0] !== workspaceId) throw new Error('Multimedia: ruta ajena');
@@ -51,7 +58,19 @@ export function buildMedia(workspaceId: string, rawAssets: unknown, rawItems: un
   }).filter((a) => a.mimeType.startsWith('image/'));
   assets.sort((x, y) => y.createdAt.localeCompare(x.createdAt));
   const characters = [...new Set(assets.flatMap((a) => (a.characterId ? [a.characterId] : [])))].sort();
-  return { assets, characters };
+  const originals = new Set(assets.map((a) => a.id));
+  const variants: Record<string, IgVariant[]> = {};
+  for (const a of rows) {
+    if (a.kind === 'REFERENCE' || !isVariant(a)) continue;
+    if (a.workspace_id !== workspaceId) throw new Error('Multimedia: asset ajeno');
+    const path = str(a.object_path, 400);
+    if (path.split('/')[0] !== workspaceId) throw new Error('Multimedia: ruta ajena');
+    const parent = soft(a.parent_asset_id, 64); const format = metaOf(a).format as IgFormat;
+    if (!parent || !originals.has(parent) || typeof format !== 'string' || !Object.prototype.hasOwnProperty.call(IG_FORMATS, format)) continue;
+    (variants[parent] ??= []).push({ id: str(a.id, 64), objectPath: path, format, createdAt: str(a.created_at, 64) });
+  }
+  for (const list of Object.values(variants)) list.sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  return { assets, characters, variants };
 }
 
 export type MediaFilter = { section: MediaSection; character: string | 'ALL'; onlyLoose: boolean };

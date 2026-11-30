@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
 import { buildMedia, characterLabel, countBySection, filterMedia, groupByDay, LEVEL_LABEL, type MediaAsset, type MediaFilter, type MediaSection, type MediaView } from './mediaModel';
+import { InstagramExportDialog, InstagramVariants, type InstagramDeps } from '../instagram/InstagramExportDialog';
 import './fototeca.css';
 
 const BUCKET = 'raxi-hq-private';
@@ -15,7 +16,7 @@ export async function loadMultimedia(client: SupabaseClient, ownerId: string): P
   if (ws.error || !ws.data) throw new Error('No se encontró tu workspace.');
   const workspaceId = parseWorkspace(ws.data, ownerId).id;
   const [a, i, c] = await Promise.all([
-    client.from('raxi_assets').select('id,workspace_id,kind,object_path,mime_type,sha256,byte_size,external_asset_id,metadata,created_at').eq('workspace_id', workspaceId),
+    client.from('raxi_assets').select('id,workspace_id,kind,parent_asset_id,object_path,mime_type,sha256,byte_size,external_asset_id,metadata,created_at').eq('workspace_id', workspaceId),
     client.from('raxi_portfolio_items').select('workspace_id,asset_id,collection_id').eq('workspace_id', workspaceId),
     client.from('raxi_portfolio_collections').select('id,workspace_id,title').eq('workspace_id', workspaceId),
   ]);
@@ -34,11 +35,12 @@ async function signedUrls(client: SupabaseClient, assets: MediaAsset[]): Promise
   return out;
 }
 
-export function MultimediaPage({ client, ownerId }: { client: SupabaseClient; ownerId: string }) {
+export function MultimediaPage({ client, ownerId, instagram }: { client: SupabaseClient; ownerId: string; instagram?: InstagramDeps }) {
   const [state, setState] = useState<Load>({ phase: 'loading' });
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<MediaFilter>({ section: 'PUBLIC', character: 'ALL', onlyLoose: false });
   const [focus, setFocus] = useState<string>();
+  const [exportFor, setExportFor] = useState<string>();
 
   const reload = useCallback(async () => {
     try {
@@ -93,6 +95,12 @@ export function MultimediaPage({ client, ownerId }: { client: SupabaseClient; ow
           {/* Only classified photos of a model can be a series base: an unclassified photo is never assumed public. */}
           {current.characterId && current.level && <Link className="foto-download" to={`/series/nueva?base=${current.id}&modelo=${current.characterId}`}>Crear serie de continuidad</Link>}
           {current.characterId && !current.level && <p className="foto-meta">Clasifica su nivel para poder crear una serie con esta foto.</p>}
+          {/* Instagram is public: only PUBLIC photos; unclassified ones say why; NSFW/EXPLICIT show nothing (the server also refuses). */}
+          {current.level === 'PUBLIC' && <button type="button" disabled={!urls[current.objectPath]} onClick={() => setExportFor(current.id)}>Exportar para Instagram</button>}
+          {!current.level && <p className="foto-meta">Clasifica su nivel para exportarla</p>}
+          {current.level === 'PUBLIC' && <InstagramVariants key={`igv-${current.id}`} client={client} variants={state.view.variants[current.id] ?? []} />}
+          {current.level === 'PUBLIC' && urls[current.objectPath] && <InstagramExportDialog key={`igd-${current.id}`} client={client} asset={current} imageUrl={urls[current.objectPath]}
+            open={exportFor === current.id} onClose={() => setExportFor(undefined)} onExported={() => void reload()} {...instagram} />}
           <button type="button" onClick={() => setFocus(undefined)}>Cerrar</button>
         </div>
       </article>}
