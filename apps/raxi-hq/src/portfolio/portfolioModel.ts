@@ -135,3 +135,10 @@ export function progress(items: PortfolioItem[]) {
     blocked: items.filter((i) => i.qaStatus === 'NEEDS_FIX' || i.qaStatus === 'FAIL').length,
   };
 }
+
+/** Deep link from Agencia (?coleccion=&foto=): ids count only if they are in this workspace's loaded view. missing: something asked for was not found. */
+export function resolveDeepLink(view: PortfolioView, collectionId: string | null, itemId: string | null): { collectionId?: string; itemId?: string; missing: boolean } {
+  const c = collectionId ? view.collections.find((x) => x.id === collectionId) : undefined;
+  const i = c && itemId ? c.items.find((x) => x.id === itemId) : undefined;
+  return { collectionId: c?.id, itemId: i?.id, missing: (!!collectionId && !c) || (!!itemId && !i) };
+}

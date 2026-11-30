@@ -1,11 +1,11 @@
 import { TileImage } from './TileImage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgencyHeader } from '../agency/AgencyHeader';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
 import {
-  buildPortfolio, canApprove, cropRect, FRAMING_FOCUS, FRAMING_LABEL, gridOrder, packText, type Framing, postText, progress, QA_LABEL, STATUS_LABEL,
+  buildPortfolio, canApprove, resolveDeepLink, cropRect, FRAMING_FOCUS, FRAMING_LABEL, gridOrder, packText, type Framing, postText, progress, QA_LABEL, STATUS_LABEL,
   type PortfolioItem, type PortfolioView,
 } from './portfolioModel';
 import { buildReelVideo, reelDuration } from './reelVideo';
@@ -70,6 +70,11 @@ function copy(text: string, done: () => void) {
 
 export function FototecaPage({ client, ownerId }: { client: SupabaseClient; ownerId: string }) {
   const [state, setState] = useState<Load>({ phase: 'loading' });
+  const [params] = useSearchParams();
+  const fromAgency = params.get('desde') === 'agencia';
+  const link = useRef<{ collection: string | null; item: string | null; applied: boolean }>({ collection: params.get('coleccion'), item: params.get('foto'), applied: false });
+  const [linkNotice, setLinkNotice] = useState<string>();
+  const [scrollTo, setScrollTo] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const [focus, setFocus] = useState<string>();
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -92,6 +97,14 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
     try {
       const data = await loadFototeca(client, ownerId);
       setState({ phase: 'ready', ...data });
+      if (!link.current.applied) {
+        // First load only: a deep link picks the campaign and photo; later reloads (after a decision) keep what Luis has open.
+        link.current.applied = true;
+        const target = resolveDeepLink(data.view, link.current.collection, link.current.item);
+        if (target.collectionId) setSelected(target.collectionId);
+        if (target.itemId) { setFocus(target.itemId); setScrollTo(target.itemId); }
+        if (target.missing) setLinkNotice('No encontré esa foto; quizá ya se decidió.');
+      }
       setSelected((prev) => prev ?? data.view.collections[0]?.id);
     } catch (e) {
       setState({ phase: 'error', message: e instanceof Error ? e.message : 'Error inesperado.' });
@@ -165,6 +178,7 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
   const p = collection ? progress(collection.items) : undefined;
   return <><AgencyHeader /><main className="fototeca">
     <Header />
+    {linkNotice && <p role="status" className="foto-link-notice">{linkNotice}</p>}
     <nav className="foto-collections" aria-label="Campañas">
       {state.view.collections.map((c) => <button key={c.id} type="button" aria-pressed={c.id === selected} onClick={() => { setSelected(c.id); setFocus(undefined); }}>
         <b>{c.title}</b><span>{c.characterId} · {c.channel}</span>
@@ -237,11 +251,12 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
           </button>;
         })}
       </div>
-      {item && <article className="foto-detail" aria-label={`Detalle publicación ${item.position}`}>
+      {item && <article className="foto-detail" aria-label={`Detalle publicación ${item.position}`} ref={(el) => { if (el && scrollTo === item.id) { setScrollTo(undefined); el.scrollIntoView?.({ block: 'start' }); } }}>
         <div className="foto-detail-media">
           {item.asset && urls[item.asset.objectPath] ? <img src={urls[item.asset.objectPath]} alt={item.altText} /> : <span className="foto-missing">Sin imagen archivada</span>}
         </div>
         <div className="foto-detail-body">
+          {fromAgency && <Link to="/" className="foto-back">← Volver a Te toca</Link>}
           <h3>Publicación #{item.position} · {STATUS_LABEL[item.status]}</h3>
           <p><b>{QA_LABEL[item.qaStatus]}</b>{item.qaNotes ? ` — ${item.qaNotes}` : ''}</p>
           <p className="foto-meta">Recorte para el feed: <b>{item.crop}</b>{item.asset ? ` · SHA-256 ${item.asset.sha256.slice(0, 12)}…` : ''}</p>

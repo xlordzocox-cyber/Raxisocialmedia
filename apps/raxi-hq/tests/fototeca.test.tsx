@@ -85,3 +85,56 @@ test('feed crop: 9:16 Aria original (1152x2048) becomes a centered 4:5 that excl
   assert.deepEqual(cropRect(1000, 1000, 'ORIGINAL'), { sx: 0, sy: 0, sw: 1000, sh: 1000 });
   assert.deepEqual(cropRect(2000, 1000, '1:1'), { sx: 500, sy: 0, sw: 1000, sh: 1000 });
 });
+
+// ---- Enlace directo desde Agencia (UX-01) ----
+function linkClient() {
+  const table = (rows: unknown[]) => ({ select: () => ({ eq: async () => ({ data: rows, error: null }) }) });
+  const older = { ...collection, id: 'c2', external_id: 'VESPER-0', title: 'Otra tarde', created_at: '2026-11-01T08:00:00Z' };
+  const rows: Record<string, unknown[]> = {
+    raxi_portfolio_collections: [collection, older],
+    raxi_portfolio_items: [item(1), item(2), { ...item(9), id: 'i9', collection_id: 'c2', asset_id: 'a1' }],
+    raxi_assets: [asset(1), asset(2)],
+  };
+  return {
+    rpc: async () => ({ data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null }),
+    from: (name: string) => table(rows[name]),
+    storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: 'https://signed.example/' + p })), error: null }) }) },
+  } as unknown as SupabaseClient;
+}
+const openAt = async (url: string) => {
+  let v!: ReactTestRenderer;
+  await act(async () => { v = create(<MemoryRouter initialEntries={[url]}><FototecaPage client={linkClient()} ownerId={owner} /></MemoryRouter>); await flush(); });
+  return v;
+};
+type Node = ReactTestRenderer['root'];
+const textIn = (n: Node | string): string => (typeof n === 'string' ? n : n.children.map((c) => textIn(c as Node | string)).join(''));
+const pressed = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'button' && n.props['aria-pressed'] === true).map((n) => n.props['aria-label'] ?? textIn(n));
+const detail = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'article').map((n) => n.props['aria-label']);
+const backLinks = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'a' && n.props.href === '/' && textIn(n).includes('Volver a Te toca'));
+
+test('Fototeca deep link: opens the named campaign and photo, with a way back to the queue', async () => {
+  const v = await openAt('/fototeca?coleccion=c2&foto=i9&desde=agencia');
+  assert.ok(pressed(v).some((p) => p.includes('Otra tarde')), 'campaign c2 selected');
+  assert.deepEqual(detail(v), ['Detalle publicación 9']);
+  assert.equal(backLinks(v).length, 1);
+});
+
+test('Fototeca deep link: unknown or foreign ids open the Fototeca as usual and say so', async () => {
+  const v = await openAt('/fototeca?coleccion=c1&foto=i9&desde=agencia');
+  assert.ok(pressed(v).some((p) => p.includes('Una noche')), 'falls back to the named campaign');
+  assert.deepEqual(detail(v), [], 'a photo of another campaign is not opened');
+  assert.match(JSON.stringify(v.toJSON()), /No encontré esa foto; quizá ya se decidió/);
+  const w = await openAt('/fototeca?coleccion=zzz');
+  assert.ok(pressed(w).some((p) => p.includes('Una noche')), 'unknown campaign: newest campaign as usual');
+  assert.match(JSON.stringify(w.toJSON()), /No encontré esa foto/);
+});
+
+test('Fototeca deep link: campaign only selects it; no back link without desde=agencia', async () => {
+  const v = await openAt('/fototeca?coleccion=c2');
+  assert.ok(pressed(v).some((p) => p.includes('Otra tarde')));
+  assert.deepEqual(detail(v), []);
+  const w = await openAt('/fototeca?coleccion=c2&foto=i9');
+  assert.deepEqual(detail(w), ['Detalle publicación 9']);
+  assert.equal(backLinks(w).length, 0);
+  assert.doesNotMatch(JSON.stringify((await openAt('/fototeca')).toJSON()), /No encontré/);
+});
