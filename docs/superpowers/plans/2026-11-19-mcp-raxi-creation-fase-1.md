@@ -180,17 +180,27 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
 - [x] Commit y push de la rama.
 
 ### Tarea 8 — Conexión y prueba real (Luis + Claude)
-- [ ] Luis añade el conector desde claude.ai en la web: Configuración → Conectores → Añadir personalizado, con la URL `https://zvhxjindgyvtasstfjut.supabase.co/functions/v1/raxi-creation`.
-- [ ] Luis inicia sesión y aprueba en la página de consentimiento.
-- [ ] Claude prueba, una por una:
+- [x] Luis añade el conector desde claude.ai en la web: Configuración → Conectores → Añadir personalizado, con la URL `https://zvhxjindgyvtasstfjut.supabase.co/functions/v1/raxi-creation`.
+- [x] Luis inicia sesión y aprueba en la página de consentimiento.
+- [x] Claude prueba, una por una:
   - `personajes`;
   - `identidad` de Vesper (debe ser la v4);
   - `fotos`;
   - `ver_foto` de la toma del pasillo del castillo;
   - `presupuesto`.
-- [ ] Prueba negativa: pedir una toma de nivel Fanvue debe devolver «No encontré esa foto».
+- [x] Prueba negativa: pedir una toma de nivel Fanvue debe devolver «No encontré esa foto».
 - [ ] Prueba de revocación: Luis revoca el acceso y la siguiente llamada falla con 401.
-- [ ] Comprobar en `raxi_audit_events` que hay una fila por llamada.
+- [x] Comprobar en `raxi_audit_events` que hay una fila por llamada.
+  - **Resultado (2026-11-30, 00:10 UTC):**
+    - Luis conectó el conector desde claude.ai. Un primer intento dio error en claude.ai sin llegar a Supabase; el siguiente funcionó.
+    - Los esquemas de zod llegan bien convertidos a JSON Schema: límites, `uuid` y campos obligatorios.
+    - `personajes` → `vesper-corvus: identidad v4`.
+    - `identidad` de `vesper-corvus` → v4 con su texto fijo.
+    - `fotos` (límite 5) → 5 tomas `INSTAGRAM`. El embed `raxi_recreations!inner(...)` con el filtro `PUBLIC` funciona con datos reales.
+    - `ver_foto` de la toma más reciente (`52c2fe7a…`, Vesper con corona en una sala gótica) → JPEG de 576×1024. ImageScript de Deno funciona en Edge.
+    - `presupuesto` → «Gastado este mes: $2.708 de $10.000.»
+    - **Prueba negativa:** `ver_foto` de una toma de ficha `ADULT` (`81d1f145…`) → «No encontré esa foto.» Solo se leyó su id, nunca la imagen.
+    - **Auditoría:** 6 llamadas, 6 filas `MCP_*` con `actor_kind = 'AGENT'`, el usuario como actor y sin imágenes, URLs ni tokens.
 - [ ] Probar el conector desde la app móvil.
 
 ## Criterio de terminado
