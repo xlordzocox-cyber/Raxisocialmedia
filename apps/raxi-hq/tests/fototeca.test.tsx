@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildPortfolio, canApprove, cropRect, gridOrder, postText, progress } from '../src/portfolio/portfolioModel';
 import { FototecaPage } from '../src/portfolio/FototecaPage';
@@ -67,13 +67,13 @@ test('Fototeca page renders the campaign grid and sends approval through the aud
   assert.match(text, /0\/2 aprobadas/);
   const tiles = view.root.findAll((n) => n.type === 'button' && typeof n.props['aria-label'] === 'string' && n.props['aria-label'].startsWith('Publicación'));
   assert.equal(tiles.length, 2);
-  assert.match(tiles[0].props['aria-label'], /Publicación 2/, 'newest first');
-  await act(async () => { tiles[1].props.onClick(); await flush(); });
+  assert.match(tiles[0].props['aria-label'], /Publicación 1/, 'review view: production order');
+  await act(async () => { tiles[0].props.onClick(); await flush(); });
   const approve = view.root.findAll((n) => n.type === 'button' && n.children.join('') === 'Aprobar')[0];
   assert.equal(approve.props.disabled, false);
   await act(async () => { approve.props.onClick(); await flush(); });
   assert.deepEqual(log.find((l) => (l as unknown[])[0] === 'raxi_portfolio_decide'), ['raxi_portfolio_decide', { p_item: 'i1', p_decision: 'APPROVED', p_published_url: null }]);
-  await act(async () => { tiles[0].props.onClick(); await flush(); });
+  await act(async () => { tiles[1].props.onClick(); await flush(); });
   const approveBlocked = view.root.findAll((n) => n.type === 'button' && n.children.join('') === 'Aprobar')[0];
   assert.equal(approveBlocked.props.disabled, true, 'NEEDS_FIX item cannot be approved from the UI');
 });
@@ -108,7 +108,7 @@ const openAt = async (url: string) => {
 };
 type Node = ReactTestRenderer['root'];
 const textIn = (n: Node | string): string => (typeof n === 'string' ? n : n.children.map((c) => textIn(c as Node | string)).join(''));
-const pressed = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'button' && n.props['aria-pressed'] === true).map((n) => n.props['aria-label'] ?? textIn(n));
+const pressed = (v: ReactTestRenderer) => { const sel = v.root.findAllByType('select')[0]; const opt = sel?.findAllByType('option').find((o) => o.props.value === sel.props.value); return opt ? [textIn(opt)] : []; };
 const detail = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'article').map((n) => n.props['aria-label']);
 const backLinks = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'a' && n.props.href === '/' && textIn(n).includes('Volver a Te toca'));
 
@@ -132,7 +132,8 @@ test('Fototeca deep link: unknown or foreign ids open the Fototeca as usual and 
 test('Fototeca deep link: campaign only selects it; no back link without desde=agencia', async () => {
   const v = await openAt('/fototeca?coleccion=c2');
   assert.ok(pressed(v).some((p) => p.includes('Otra tarde')));
-  assert.deepEqual(detail(v), []);
+  assert.deepEqual(detail(v), ['Detalle publicación 9'], 'a one-photo campaign opens its photo');
+  assert.deepEqual(detail(await openAt('/fototeca?coleccion=c1')), [], 'campaign only: no photo opened');
   const w = await openAt('/fototeca?coleccion=c2&foto=i9');
   assert.deepEqual(detail(w), ['Detalle publicación 9']);
   assert.equal(backLinks(w).length, 0);
@@ -176,4 +177,74 @@ test('review model: previous / next inside the current list; a photo outside it 
   assert.deepEqual(neighbours(list, 'i1'), { prev: undefined, next: 'i2' });
   assert.deepEqual(neighbours(list, 'i3'), { prev: 'i2', next: undefined });
   assert.deepEqual(neighbours(list, 'i9'), { prev: undefined, next: 'i1' });
+});
+
+function reviewClient(log: unknown[], n: number, extra: (k: number) => Record<string, unknown> = () => ({})) {
+  const table = (rows: unknown[]) => ({ select: () => ({ eq: async () => ({ data: rows, error: null }) }) });
+  const its = Array.from({ length: n }, (_, k) => item(k + 1, extra(k + 1)));
+  return {
+    rpc: async (name: string, args?: unknown) => { log.push([name, args]); return name === 'raxi_get_workspace' ? { data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null } : { data: { ok: true }, error: null }; },
+    from: (name: string) => table(name === 'raxi_portfolio_collections' ? [{ ...collection, payload: { copy: { caption: 'Texto del paquete' } } }] : name === 'raxi_portfolio_items' ? its : its.map((_, k) => asset(k + 1))),
+    storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: 'https://signed.example/' + p })), error: null }) }) },
+  } as unknown as SupabaseClient;
+}
+function Probe() { const l = useLocation(); return <output data-search={l.search} />; }
+const openReview = async (client: SupabaseClient, url = '/fototeca') => {
+  let v!: ReactTestRenderer;
+  await act(async () => { v = create(<MemoryRouter initialEntries={[url]}><FototecaPage client={client} ownerId={owner} /><Probe /></MemoryRouter>); await flush(); });
+  return v;
+};
+const tilesOf = (v: ReactTestRenderer) => v.root.findAll((n) => n.type === 'button' && String(n.props['aria-label'] ?? '').startsWith('Publicación')).map((n) => n.props['aria-label'] as string);
+const buttonNamed = (v: ReactTestRenderer, name: RegExp) => v.root.findAll((n) => n.type === 'button' && name.test(textIn(n)))[0];
+const search = (v: ReactTestRenderer) => v.root.findByType('output').props['data-search'] as string;
+
+test('Fototeca review: filters with counts narrow the grid, and live in the URL; no RPC when switching', async () => {
+  const log: unknown[] = [];
+  const v = await openReview(reviewClient(log, 9, (k) => (k === 2 ? { qa_status: 'NEEDS_FIX' } : k > 6 ? { human_decision: 'APPROVED', status: 'READY' } : {})));
+  assert.equal(tilesOf(v).length, 9);
+  assert.match(tilesOf(v)[0], /Publicación 1: Por decidir/);
+  assert.match(tilesOf(v)[1], /Publicación 2: Corregir/);
+  await act(async () => { buttonNamed(v, /^Aprobadas/).props.onClick(); await flush(); });
+  assert.deepEqual(tilesOf(v).map((t) => t.split(':')[0]), ['Publicación 7', 'Publicación 8', 'Publicación 9']);
+  assert.match(search(v), /estado=aprobadas/);
+  assert.match(textIn(buttonNamed(v, /^Corregir/)), /1/);
+  assert.deepEqual(log.map((l) => (l as unknown[])[0]), ['raxi_get_workspace'], 'switching filters calls nothing');
+});
+
+test('Fototeca views: Feed keeps the Instagram order, Paquete shows the publication pack; from the URL', async () => {
+  const log: unknown[] = [];
+  const feed = await openReview(reviewClient(log, 4), '/fototeca?vista=feed');
+  assert.deepEqual(tilesOf(feed).map((t) => t.split(':')[0]), ['Publicación 4', 'Publicación 3', 'Publicación 2', 'Publicación 1']);
+  const pack = await openReview(reviewClient(log, 4), '/fototeca?vista=paquete');
+  assert.equal(tilesOf(pack).length, 0);
+  assert.match(JSON.stringify(pack.toJSON()), /Texto del paquete/);
+  const odd = await openReview(reviewClient(log, 4), '/fototeca?vista=zzz&estado=zzz');
+  assert.equal(tilesOf(odd).length, 4, 'unknown values: Revisión · Todas');
+  assert.ok(log.every((l) => (l as unknown[])[0] === 'raxi_get_workspace'));
+});
+
+test('Fototeca inspector: previous / next walk the photos on screen', async () => {
+  const v = await openReview(reviewClient([], 4), '/fototeca?coleccion=c1&foto=i2');
+  assert.deepEqual(detail(v), ['Detalle publicación 2']);
+  await act(async () => { buttonNamed(v, /Siguiente/).props.onClick(); await flush(); });
+  assert.deepEqual(detail(v), ['Detalle publicación 3']);
+  await act(async () => { buttonNamed(v, /Anterior/).props.onClick(); await flush(); });
+  await act(async () => { buttonNamed(v, /Anterior/).props.onClick(); await flush(); });
+  assert.deepEqual(detail(v), ['Detalle publicación 1']);
+  assert.equal(buttonNamed(v, /Anterior/).props.disabled, true);
+  assert.match(search(v), /foto=i1/);
+});
+
+test('Fototeca: a one-photo campaign opens that photo right away', async () => {
+  const v = await openReview(reviewClient([], 1));
+  assert.deepEqual(detail(v), ['Detalle publicación 1']);
+});
+
+test('Fototeca: the campaign selector shows photo counts and switches campaign', async () => {
+  const v = await openAt('/fototeca');
+  const select = v.root.findByType('select');
+  assert.deepEqual(select.findAllByType('option').map((o) => textIn(o)), ['Una noche · 2 fotos', 'Otra tarde · 1 foto']);
+  await act(async () => { select.props.onChange({ target: { value: 'c2' } }); await flush(); });
+  assert.ok(pressed(v)[0].includes('Otra tarde'));
+  assert.deepEqual(detail(v), ['Detalle publicación 9'], 'one-photo campaign opens its photo');
 });

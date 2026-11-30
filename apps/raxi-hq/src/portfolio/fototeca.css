@@ -94,3 +94,35 @@
 .foto-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .foto-link-notice { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-warn); border-radius: var(--radius-md); color: var(--ink); }
 .foto-detail { scroll-margin-top: var(--space-5); }
+/* Revisión con panel lateral (diseño 2026-11-30, VIS-06 / UX-07). Tokens only. */
+.foto-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3) var(--space-5); max-width: 1240px; margin: 0 auto var(--space-3); padding-inline: var(--space-4); }
+.foto-campaign { display: grid; gap: var(--space-1); flex: 1 1 320px; min-width: 0; color: var(--muted); font-size: var(--text-xs); }
+.foto-campaign select { min-height: 44px; max-width: 100%; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--text-sm); }
+.foto-views, .foto-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.foto-views button, .foto-filters button, .foto-inspector-nav button { min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.foto-filters button { border-radius: var(--radius-pill); font-weight: 500; }
+.foto-views button[aria-pressed='true'], .foto-filters button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.foto-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.foto-views button:focus-visible, .foto-filters button:focus-visible, .foto-inspector-nav button:focus-visible, .foto-campaign select:focus-visible, .foto-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.foto-inspector-nav button:disabled { opacity: 0.4; cursor: not-allowed; }
+.fototeca .foto-collection { max-width: 1240px; padding-inline: var(--space-4); display: grid; gap: var(--space-3); }
+.foto-workspace { display: grid; gap: var(--space-5); align-items: start; }
+.foto-collection.has-inspector .foto-workspace { grid-template-columns: minmax(0, 1fr) 380px; }
+.fototeca .foto-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); margin: 0; }
+.fototeca .foto-grid.is-single { grid-template-columns: minmax(0, 440px); }
+.fototeca .foto-tile { background: var(--surface-2); border-radius: var(--radius-sm); }
+.foto-tag { position: absolute; left: var(--space-1); bottom: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--ink); font-size: var(--text-xs); }
+.st-fix .foto-tag { color: var(--status-warn); }
+.st-approved .foto-tag { color: var(--status-ok); }
+.st-published .foto-tag { color: var(--accent); }
+.st-rejected img { opacity: 0.4; }
+.foto-inspector { position: sticky; top: var(--space-4); max-height: calc(100vh - var(--space-6)); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-md); }
+.foto-inspector .foto-detail, .foto-dialog .foto-detail { grid-template-columns: 1fr; margin-top: 0; }
+.foto-inspector .foto-detail-media img, .foto-dialog .foto-detail-media img { max-height: 60vh; object-fit: contain; background: var(--surface-2); }
+.foto-inspector-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.foto-inspector-close { margin-inline-start: auto; }
+.foto-inspector-title { margin: 0; font-size: var(--text-md); }
+.foto-tech summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
+.foto-tech p { overflow-wrap: anywhere; }
+.foto-dialog[open] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overscroll-behavior: contain; }
+.foto-dialog::backdrop { background: var(--bg); }

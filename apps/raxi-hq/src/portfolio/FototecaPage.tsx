@@ -1,11 +1,12 @@
 import { TileImage } from './TileImage';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { AgencyHeader } from '../agency/AgencyHeader';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useWide } from './useWide';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
 import {
-  buildPortfolio, canApprove, resolveDeepLink, cropRect, FRAMING_FOCUS, FRAMING_LABEL, gridOrder, packText, type Framing, postText, progress, QA_LABEL, STATUS_LABEL,
+  buildPortfolio, canApprove, resolveDeepLink, filterItems, FOTO_VIEWS, neighbours, parseFilter, parseFotoView, REVIEW_FILTERS, REVIEW_LABEL, reviewCounts, reviewState, cropRect, FRAMING_FOCUS, FRAMING_LABEL, gridOrder, packText, type Framing, postText, progress, QA_LABEL, STATUS_LABEL,
   type PortfolioItem, type PortfolioView,
 } from './portfolioModel';
 import { buildReelVideo, reelDuration } from './reelVideo';
@@ -70,7 +71,11 @@ function copy(text: string, done: () => void) {
 
 export function FototecaPage({ client, ownerId }: { client: SupabaseClient; ownerId: string }) {
   const [state, setState] = useState<Load>({ phase: 'loading' });
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const view = parseFotoView(params.get('vista'));
+  const filter = parseFilter(params.get('estado'));
+  const wide = useWide();
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const fromAgency = params.get('desde') === 'agencia';
   const link = useRef<{ collection: string | null; item: string | null; applied: boolean }>({ collection: params.get('coleccion'), item: params.get('foto'), applied: false });
   const [linkNotice, setLinkNotice] = useState<string>();
@@ -121,6 +126,24 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
   const item = useMemo(() => collection?.items.find((i) => i.id === focus), [collection, focus]);
   useEffect(() => { setPublishUrl(''); }, [focus]);
   useEffect(() => { setVideo({ phase: 'idle' }); }, [selected]);
+  /** One URL write per action (several setParams calls in one tick would each start from the same stale query). */
+  const setParam = useCallback((patch: Record<string, string | null>) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    for (const [k, v] of Object.entries(patch)) { if (v === null) next.delete(k); else next.set(k, v); }
+    return next;
+  }, { replace: true }), [setParams]);
+  const open = useCallback((id: string | undefined) => { setFocus(id); setParam({ foto: id ?? null }); }, [setParam]);
+  // A one-photo campaign opens its photo right away (wide screens only: on a phone it would cover the page uninvited).
+  useEffect(() => {
+    if (collection && collection.items.length === 1 && wide) setFocus((prev) => prev ?? collection.items[0].id);
+  }, [collection?.id, wide]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Narrow screens: the inspector is a native modal dialog (Esc / back gesture close it; the browser returns focus).
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d || wide) return;
+    if (item && view !== 'paquete' && !d.open) d.showModal?.();
+    if ((!item || view === 'paquete') && d.open) d.close();
+  }, [item, wide, view]);
 
   /** Carousel: every photo the owner did not discard, in order, cropped to 4:5 (what Instagram shows best). */
   async function downloadCarousel() {
@@ -176,127 +199,169 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
   if (!state.view.collections.length) return <><AgencyHeader /><main className="fototeca"><Header /><p>Aún no hay campañas en la Fototeca.</p></main></>;
 
   const p = collection ? progress(collection.items) : undefined;
+  const counts = collection ? reviewCounts(collection.items) : undefined;
+  const visible = !collection ? [] : view === 'feed' ? gridOrder(collection.items) : view === 'revision' ? filterItems(collection.items, filter) : [];
+  const nb = neighbours(visible, focus);
+  const showInspector = !!item && view !== 'paquete';
+  const chooseCollection = (id: string) => { setSelected(id); setFocus(undefined); setLinkNotice(undefined); setParam({ coleccion: id, foto: null }); };
+  const onInspectorKey = (event: KeyboardEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest?.('input, textarea, select')) return;
+    if (event.key === 'ArrowLeft' && nb.prev) { event.preventDefault(); open(nb.prev); }
+    if (event.key === 'ArrowRight' && nb.next) { event.preventDefault(); open(nb.next); }
+  };
+  const Title = wide ? 'h3' : 'h1'; // a modal dialog's title is the first heading in its scope
+
+  const inspector = collection && item && <article className="foto-detail" aria-label={`Detalle publicación ${item.position}`} onKeyDown={onInspectorKey}
+    ref={(el) => { if (el && scrollTo === item.id) { setScrollTo(undefined); el.scrollIntoView?.({ block: 'start' }); } }}>
+    <div className="foto-inspector-nav" role="group" aria-label="Recorrer fotos">
+      <button type="button" disabled={!nb.prev} onClick={() => open(nb.prev)}>‹ Anterior</button>
+      <button type="button" disabled={!nb.next} onClick={() => open(nb.next)}>Siguiente ›</button>
+      <button type="button" className="foto-inspector-close" onClick={() => open(undefined)}>Cerrar</button>
+    </div>
+    <div className="foto-detail-media">
+      {item.asset && urls[item.asset.objectPath] ? <img src={urls[item.asset.objectPath]} alt={item.altText} /> : <span className="foto-missing">Sin imagen archivada</span>}
+    </div>
+    <div className="foto-detail-body">
+      {fromAgency && <Link to="/" className="foto-back">← Volver a Te toca</Link>}
+      <Title id="foto-inspector-title" className="foto-inspector-title">Publicación #{item.position} · {REVIEW_LABEL[reviewState(item)]}</Title>
+      <p><b>{QA_LABEL[item.qaStatus]}</b>{item.qaNotes ? ` — ${item.qaNotes}` : ''}</p>
+      <div className="foto-actions" role="group" aria-label="Decisión">
+        <button type="button" disabled={!!busy || !canApprove(item)} onClick={() => void decide(item, 'APPROVED')}>Aprobar</button>
+        <button type="button" disabled={!!busy || item.status === 'PUBLISHED' || item.decision === 'REJECTED'} onClick={() => void decide(item, 'REJECTED')}>Descartar</button>
+        {item.decision !== 'PENDING' && item.status !== 'PUBLISHED' && <button type="button" disabled={!!busy} onClick={() => void decide(item, 'PENDING')}>Volver a pendiente</button>}
+      </div>
+      {item.status !== 'PUBLISHED' && (redoOpen
+        ? <div className="foto-redo">
+            <label htmlFor="redo-note">¿Qué hay que corregir? (opcional; QA ya anotó lo suyo)</label>
+            <textarea id="redo-note" maxLength={1000} value={redoNote} onChange={(e) => setRedoNote(e.target.value)} placeholder="Ej.: la mano izquierda se ve rara; que se vean los pies" />
+            <button type="button" disabled={!!busy} onClick={() => void redo(item)}>Marcar para rehacer</button>
+            <button type="button" disabled={!!busy} onClick={() => setRedoOpen(false)}>Cancelar</button>
+            <p className="foto-meta">No gasta nada: Producción te mostrará el costo exacto y tú lo apruebas en Campañas.</p>
+          </div>
+        : <button type="button" disabled={!!busy} onClick={() => setRedoOpen(true)}>🔁 Rehacer esta foto</button>)}
+      {item.decision === 'APPROVED' && item.status !== 'PUBLISHED' && <div className="foto-publish">
+        <label htmlFor="pub-url">Ya la publiqué — enlace de Instagram</label>
+        <input id="pub-url" type="url" inputMode="url" placeholder="https://www.instagram.com/p/…" value={publishUrl} onChange={(e) => setPublishUrl(e.target.value)} />
+        <button type="button" disabled={!!busy || !/^https:\/\/(www\.)?instagram\.com\//.test(publishUrl.trim())} onClick={() => void decide(item, 'PUBLISHED')}>Marcar como publicada</button>
+      </div>}
+      {item.publishedUrl && <a href={item.publishedUrl} target="_blank" rel="noreferrer">Ver en Instagram</a>}
+      {notice && <p role="status">{notice}</p>}
+      <label>Texto para Instagram</label>
+      <pre className="foto-caption">{postText(item)}</pre>
+      <button type="button" onClick={() => copy(postText(item), () => setNotice('Texto copiado.'))}>Copiar texto</button>
+      <label>Texto alternativo (accesibilidad)</label>
+      <pre className="foto-caption">{item.altText || '—'}</pre>
+      <button type="button" onClick={() => copy(item.altText, () => setNotice('Texto alternativo copiado.'))} disabled={!item.altText}>Copiar texto alternativo</button>
+      {item.asset && urls[item.asset.objectPath] && item.crop !== 'ORIGINAL' && <button type="button" className="foto-download" onClick={() => {
+        const url = urls[item.asset!.objectPath];
+        void downloadCropped(url, item.crop, `${collection.externalId}-${String(item.position).padStart(2, '0')}-${item.crop.replace(':', 'x')}.jpg`)
+          .then(() => setNotice(`Foto recortada a ${item.crop} descargada.`), () => setNotice('No se pudo recortar en este navegador; usa «Abrir original».'));
+      }}>{`Descargar ${item.crop} lista para Instagram`}</button>}
+      {item.asset && urls[item.asset.objectPath] && <a className="foto-download" href={urls[item.asset.objectPath]} download target="_blank" rel="noreferrer">Abrir original</a>}
+      {item.asset && <Link className="foto-download" to={`/series/nueva?base=${item.asset.id}&modelo=${collection.characterId}`}>Crear serie de continuidad</Link>}
+      <p className="foto-meta">Al publicar, activa la etiqueta «AI info» en Instagram.</p>
+      <details className="foto-tech"><summary>Detalles técnicos</summary>
+        <p className="foto-meta">Recorte para el feed: <b>{item.crop}</b>{item.asset ? ` · SHA-256 ${item.asset.sha256}` : ''}</p>
+      </details>
+    </div>
+  </article>;
+
   return <><AgencyHeader /><main className="fototeca">
     <Header />
     {linkNotice && <p role="status" className="foto-link-notice">{linkNotice}{fromAgency && <> <Link to="/" className="foto-back">← Volver a Te toca</Link></>}</p>}
-    <nav className="foto-collections" aria-label="Campañas">
-      {state.view.collections.map((c) => <button key={c.id} type="button" aria-pressed={c.id === selected} onClick={() => { setSelected(c.id); setFocus(undefined); setLinkNotice(undefined); }}>
-        <b>{c.title}</b><span>{c.characterId} · {c.channel}</span>
-      </button>)}
-    </nav>
-    {collection && p && <section className="foto-collection" aria-label={collection.title}>
+    <div className="foto-toolbar">
+      <label className="foto-campaign"><span>Campaña</span>
+        <select value={selected ?? ''} onChange={(e) => chooseCollection(e.target.value)}>
+          {state.view.collections.map((c) => <option key={c.id} value={c.id}>{`${c.title} · ${c.items.length} ${c.items.length === 1 ? 'foto' : 'fotos'}`}</option>)}
+        </select>
+      </label>
+      <div className="foto-views" role="group" aria-label="Vista">
+        {FOTO_VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={v.key === view} onClick={() => setParam({ vista: v.key === 'revision' ? null : v.key })}>{v.label}</button>)}
+      </div>
+    </div>
+    {collection && p && counts && <section className={`foto-collection${showInspector && wide ? ' has-inspector' : ''}`} aria-label={collection.title}>
       <header>
         <h2>{collection.title}</h2>
         {collection.concept && <p>{collection.concept}</p>}
         <p className="foto-progress">{`${p.approved}/${p.total} aprobadas · ${p.published} publicadas${p.blocked ? ` · ${p.blocked} necesitan corrección` : ''}`}</p>
       </header>
-      {(collection.pack.caption || collection.pack.format === 'REEL') && <section className="foto-pack" aria-label="Paquete de publicación">
-        <h3>{collection.pack.format === 'REEL' ? 'Reel listo para publicar' : 'Publicación lista'}</h3>
-        {collection.pack.format === 'REEL' && <>
-          <p className="foto-meta">{`${collection.items.filter((i) => i.decision !== 'REJECTED').length} fotos · ${reelDuration(collection.items.filter((i) => i.decision !== 'REJECTED').map((i) => i.seconds ?? 1)).toFixed(1)} s · 9:16 con textos en pantalla. Se arma aquí en tu teléfono; no se sube a ningún lado.`}</p>
-          {video.phase === 'idle' && <button type="button" onClick={() => void makeReel()}>🎬 Armar video del Reel</button>}
-          {video.phase === 'building' && <p role="status">Grabando el video… {video.pct}% (no cambies de pestaña)</p>}
-          {video.phase === 'ready' && <>
-            <video src={video.url} controls playsInline className="foto-reel-preview" />
-            <a className="foto-download" href={video.url} download={`${collection.externalId}.${video.ext}`}>Descargar video ({video.ext.toUpperCase()})</a>
-            {video.ext !== 'mp4' && <p className="foto-meta">Tu navegador solo pudo grabar WebM. Si Instagram no lo acepta, ábrelo en Chrome actualizado o conviértelo a MP4.</p>}
-            <button type="button" onClick={() => setVideo({ phase: 'idle' })}>Volver a armar</button>
-          </>}
-          <div className="foto-carousel">
-            <p><b>Carrusel 4:5.</b> Elige el encuadre de cada foto (la vista previa es exactamente lo que se descarga) y luego descarga todas, numeradas en orden.</p>
-            <div className="foto-framing-list">
-              {collection.items.filter((i) => i.decision !== 'REJECTED' && i.asset && urls[i.asset.objectPath]).map((it, idx) => {
-                const f = frameOf(it.id);
-                return <div key={it.id} className="foto-framing">
-                  <div className={`foto-framing-preview ${f === 'full' ? 'is-full' : ''}`}>
-                    {f === 'full' && <img aria-hidden="true" className="foto-framing-bg" src={urls[it.asset!.objectPath]} alt="" />}
-                    <img src={urls[it.asset!.objectPath]} alt={it.altText} style={f === 'full' ? undefined : { objectPosition: `50% ${FRAMING_FOCUS[f] * 100}%` }} />
-                    <span className="foto-badge">{String(idx + 1).padStart(2, '0')}</span>
-                  </div>
-                  <div className="foto-framing-options" role="group" aria-label={`Encuadre foto ${idx + 1}`}>
-                    {(['top', 'center', 'bottom', 'full'] as Framing[]).map((k) => <button key={k} type="button" aria-pressed={f === k} onClick={() => setFrame(it.id, k)}>{FRAMING_LABEL[k]}</button>)}
-                  </div>
-                </div>;
-              })}
-            </div>
-            <button type="button" onClick={() => void downloadCarousel()}>📥 Descargar carrusel ({collection.items.filter((i) => i.decision !== 'REJECTED' && i.asset).length} fotos 4:5)</button>
-          </div>
-          {collection.pack.audio && <p className="foto-meta"><b>Audio sugerido:</b> {collection.pack.audio} (elígelo en Instagram al publicar).</p>}
-        </>}
-        {collection.pack.caption && <>
-          <label>Texto de la publicación</label>
-          <pre className="foto-caption">{packText(collection.pack)}</pre>
-          <button type="button" onClick={() => copy(packText(collection.pack), () => setNotice('Texto de la publicación copiado.'))}>Copiar texto</button>
-        </>}
-        {collection.pack.firstComment && <>
-          <label>Primer comentario</label>
-          <pre className="foto-caption">{collection.pack.firstComment}</pre>
-          <button type="button" onClick={() => copy(collection.pack.firstComment, () => setNotice('Primer comentario copiado.'))}>Copiar primer comentario</button>
-        </>}
-        {collection.pack.qa && <p className="foto-meta"><b>QA:</b> {collection.pack.qa}</p>}
-        {collection.pack.publishedUrl && <a href={collection.pack.publishedUrl} target="_blank" rel="noreferrer">Ver en Instagram</a>}
-        <p className="foto-meta">Activa la etiqueta «AI info» al publicar.</p>
-        {notice && <p role="status">{notice}</p>}
-      </section>}
-      <p className="foto-hint">Vista de cuadrícula como en Instagram: la última publicación queda arriba a la izquierda.</p>
-      <div className="foto-grid" role="list">
-        {gridOrder(collection.items).map((it) => {
-          const url = it.asset ? urls[it.asset.objectPath] : undefined;
-          return <button key={it.id} role="listitem" type="button" className={`foto-tile s-${it.status.toLowerCase()} q-${it.qaStatus.toLowerCase()}`} aria-pressed={it.id === focus} onClick={() => setFocus(it.id)} aria-label={`Publicación ${it.position}: ${STATUS_LABEL[it.status]}`}>
-            {it.asset ? <TileImage src={url} alt={it.altText} /> : <span className="foto-missing">Sin archivar</span>}
-            <span className="foto-badge">#{it.position}</span>
-            {it.qaStatus === 'NEEDS_FIX' && <span className="foto-flag">Corregir</span>}
-            {it.decision === 'APPROVED' && it.status !== 'PUBLISHED' && <span className="foto-ok">✓</span>}
-            {it.status === 'PUBLISHED' && <span className="foto-ok">Publicada</span>}
-          </button>;
-        })}
-      </div>
-      {item && <article className="foto-detail" aria-label={`Detalle publicación ${item.position}`} ref={(el) => { if (el && scrollTo === item.id) { setScrollTo(undefined); el.scrollIntoView?.({ block: 'start' }); } }}>
-        <div className="foto-detail-media">
-          {item.asset && urls[item.asset.objectPath] ? <img src={urls[item.asset.objectPath]} alt={item.altText} /> : <span className="foto-missing">Sin imagen archivada</span>}
-        </div>
-        <div className="foto-detail-body">
-          {fromAgency && <Link to="/" className="foto-back">← Volver a Te toca</Link>}
-          <h3>Publicación #{item.position} · {STATUS_LABEL[item.status]}</h3>
-          <p><b>{QA_LABEL[item.qaStatus]}</b>{item.qaNotes ? ` — ${item.qaNotes}` : ''}</p>
-          <p className="foto-meta">Recorte para el feed: <b>{item.crop}</b>{item.asset ? ` · SHA-256 ${item.asset.sha256.slice(0, 12)}…` : ''}</p>
-          <label>Texto para Instagram</label>
-          <pre className="foto-caption">{postText(item)}</pre>
-          <button type="button" onClick={() => copy(postText(item), () => setNotice('Texto copiado.'))}>Copiar texto</button>
-          <label>Texto alternativo (accesibilidad)</label>
-          <pre className="foto-caption">{item.altText || '—'}</pre>
-          <button type="button" onClick={() => copy(item.altText, () => setNotice('Texto alternativo copiado.'))} disabled={!item.altText}>Copiar texto alternativo</button>
-          {item.asset && urls[item.asset.objectPath] && item.crop !== 'ORIGINAL' && <button type="button" className="foto-download" onClick={() => {
-            const url = urls[item.asset!.objectPath];
-            void downloadCropped(url, item.crop, `${collection.externalId}-${String(item.position).padStart(2, '0')}-${item.crop.replace(':', 'x')}.jpg`)
-              .then(() => setNotice(`Foto recortada a ${item.crop} descargada.`), () => setNotice('No se pudo recortar en este navegador; usa «Abrir original».'));
-          }}>{`Descargar ${item.crop} lista para Instagram`}</button>}
-          {item.asset && urls[item.asset.objectPath] && <a className="foto-download" href={urls[item.asset.objectPath]} download target="_blank" rel="noreferrer">Abrir original</a>}
-          {item.asset && <Link className="foto-download" to={`/series/nueva?base=${item.asset.id}&modelo=${collection.characterId}`}>Crear serie de continuidad</Link>}
-          <p className="foto-meta">Al publicar, activa la etiqueta «AI info» en Instagram.</p>
-          <div className="foto-actions" role="group" aria-label="Decisión">
-            <button type="button" disabled={!!busy || !canApprove(item)} onClick={() => void decide(item, 'APPROVED')}>Aprobar</button>
-            <button type="button" disabled={!!busy || item.status === 'PUBLISHED' || item.decision === 'REJECTED'} onClick={() => void decide(item, 'REJECTED')}>Descartar</button>
-            {item.decision !== 'PENDING' && item.status !== 'PUBLISHED' && <button type="button" disabled={!!busy} onClick={() => void decide(item, 'PENDING')}>Volver a pendiente</button>}
-          </div>
-          {item.status !== 'PUBLISHED' && (redoOpen
-            ? <div className="foto-redo">
-                <label htmlFor="redo-note">¿Qué hay que corregir? (opcional; QA ya anotó lo suyo)</label>
-                <textarea id="redo-note" maxLength={1000} value={redoNote} onChange={(e) => setRedoNote(e.target.value)} placeholder="Ej.: la mano izquierda se ve rara; que se vean los pies" />
-                <button type="button" disabled={!!busy} onClick={() => void redo(item)}>Marcar para rehacer</button>
-                <button type="button" disabled={!!busy} onClick={() => setRedoOpen(false)}>Cancelar</button>
-                <p className="foto-meta">No gasta nada: Producción te mostrará el costo exacto y tú lo apruebas en Campañas.</p>
+      {view === 'revision' && <div className="foto-filters" role="group" aria-label="Filtrar por estado">
+        {REVIEW_FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={f.key === filter} onClick={() => setParam({ estado: f.key === 'todas' ? null : f.key })}>
+          {f.label} <span className="foto-count">{counts[f.key]}</span>
+        </button>)}
+      </div>}
+      {view === 'feed' && <p className="foto-hint">Vista previa del feed: la última publicación queda arriba a la izquierda, como en Instagram.</p>}
+      {view === 'paquete' && <>
+        {(collection.pack.caption || collection.pack.format === 'REEL') && <section className="foto-pack" aria-label="Paquete de publicación">
+          <h3>{collection.pack.format === 'REEL' ? 'Reel listo para publicar' : 'Publicación lista'}</h3>
+          {collection.pack.format === 'REEL' && <>
+            <p className="foto-meta">{`${collection.items.filter((i) => i.decision !== 'REJECTED').length} fotos · ${reelDuration(collection.items.filter((i) => i.decision !== 'REJECTED').map((i) => i.seconds ?? 1)).toFixed(1)} s · 9:16 con textos en pantalla. Se arma aquí en tu teléfono; no se sube a ningún lado.`}</p>
+            {video.phase === 'idle' && <button type="button" onClick={() => void makeReel()}>🎬 Armar video del Reel</button>}
+            {video.phase === 'building' && <p role="status">Grabando el video… {video.pct}% (no cambies de pestaña)</p>}
+            {video.phase === 'ready' && <>
+              <video src={video.url} controls playsInline className="foto-reel-preview" />
+              <a className="foto-download" href={video.url} download={`${collection.externalId}.${video.ext}`}>Descargar video ({video.ext.toUpperCase()})</a>
+              {video.ext !== 'mp4' && <p className="foto-meta">Tu navegador solo pudo grabar WebM. Si Instagram no lo acepta, ábrelo en Chrome actualizado o conviértelo a MP4.</p>}
+              <button type="button" onClick={() => setVideo({ phase: 'idle' })}>Volver a armar</button>
+            </>}
+            <div className="foto-carousel">
+              <p><b>Carrusel 4:5.</b> Elige el encuadre de cada foto (la vista previa es exactamente lo que se descarga) y luego descarga todas, numeradas en orden.</p>
+              <div className="foto-framing-list">
+                {collection.items.filter((i) => i.decision !== 'REJECTED' && i.asset && urls[i.asset.objectPath]).map((it, idx) => {
+                  const f = frameOf(it.id);
+                  return <div key={it.id} className="foto-framing">
+                    <div className={`foto-framing-preview ${f === 'full' ? 'is-full' : ''}`}>
+                      {f === 'full' && <img aria-hidden="true" className="foto-framing-bg" src={urls[it.asset!.objectPath]} alt="" />}
+                      <img src={urls[it.asset!.objectPath]} alt={it.altText} style={f === 'full' ? undefined : { objectPosition: `50% ${FRAMING_FOCUS[f] * 100}%` }} />
+                      <span className="foto-badge">{String(idx + 1).padStart(2, '0')}</span>
+                    </div>
+                    <div className="foto-framing-options" role="group" aria-label={`Encuadre foto ${idx + 1}`}>
+                      {(['top', 'center', 'bottom', 'full'] as Framing[]).map((k) => <button key={k} type="button" aria-pressed={f === k} onClick={() => setFrame(it.id, k)}>{FRAMING_LABEL[k]}</button>)}
+                    </div>
+                  </div>;
+                })}
               </div>
-            : <button type="button" disabled={!!busy} onClick={() => setRedoOpen(true)}>🔁 Rehacer esta foto</button>)}
-          {item.decision === 'APPROVED' && item.status !== 'PUBLISHED' && <div className="foto-publish">
-            <label htmlFor="pub-url">Ya la publiqué — enlace de Instagram</label>
-            <input id="pub-url" type="url" inputMode="url" placeholder="https://www.instagram.com/p/…" value={publishUrl} onChange={(e) => setPublishUrl(e.target.value)} />
-            <button type="button" disabled={!!busy || !/^https:\/\/(www\.)?instagram\.com\//.test(publishUrl.trim())} onClick={() => void decide(item, 'PUBLISHED')}>Marcar como publicada</button>
-          </div>}
-          {item.publishedUrl && <a href={item.publishedUrl} target="_blank" rel="noreferrer">Ver en Instagram</a>}
-          {notice && <p role="status">{notice}</p>}
+              <button type="button" onClick={() => void downloadCarousel()}>📥 Descargar carrusel ({collection.items.filter((i) => i.decision !== 'REJECTED' && i.asset).length} fotos 4:5)</button>
+            </div>
+            {collection.pack.audio && <p className="foto-meta"><b>Audio sugerido:</b> {collection.pack.audio} (elígelo en Instagram al publicar).</p>}
+          </>}
+          {collection.pack.caption && <>
+            <label>Texto de la publicación</label>
+            <pre className="foto-caption">{packText(collection.pack)}</pre>
+            <button type="button" onClick={() => copy(packText(collection.pack), () => setNotice('Texto de la publicación copiado.'))}>Copiar texto</button>
+          </>}
+          {collection.pack.firstComment && <>
+            <label>Primer comentario</label>
+            <pre className="foto-caption">{collection.pack.firstComment}</pre>
+            <button type="button" onClick={() => copy(collection.pack.firstComment, () => setNotice('Primer comentario copiado.'))}>Copiar primer comentario</button>
+          </>}
+          {collection.pack.qa && <p className="foto-meta"><b>QA:</b> {collection.pack.qa}</p>}
+          {collection.pack.publishedUrl && <a href={collection.pack.publishedUrl} target="_blank" rel="noreferrer">Ver en Instagram</a>}
+          <p className="foto-meta">Activa la etiqueta «AI info» al publicar.</p>
+        </section>}
+        {!(collection.pack.caption || collection.pack.format === 'REEL') && <p className="foto-meta">Esta campaña aún no tiene paquete de publicación.</p>}
+        {notice && <p role="status">{notice}</p>}
+      </>}
+      {view !== 'paquete' && <div className="foto-workspace">
+        <div className="foto-gallery">
+          <div className={`foto-grid${visible.length === 1 ? ' is-single' : ''}`} role="list">
+            {visible.map((it) => {
+              const url = it.asset ? urls[it.asset.objectPath] : undefined;
+              const st = reviewState(it);
+              return <button key={it.id} role="listitem" type="button" className={`foto-tile st-${st.toLowerCase()}`} aria-pressed={it.id === focus} onClick={() => open(it.id)} aria-label={`Publicación ${it.position}: ${REVIEW_LABEL[st]}`}>
+                {it.asset ? <TileImage src={url} alt={it.altText} /> : <span className="foto-missing">Sin archivar</span>}
+                <span className="foto-tag" aria-hidden="true">#{it.position} · {REVIEW_LABEL[st]}</span>
+              </button>;
+            })}
+          </div>
+          {visible.length === 0 && <p className="foto-meta">No hay fotos con este estado.</p>}
+          {!showInspector && notice && <p role="status">{notice}</p>}
         </div>
-      </article>}
+        {showInspector && wide && <aside className="foto-inspector" aria-label="Foto seleccionada">{inspector}</aside>}
+      </div>}
+      {!wide && <dialog ref={dialogRef} className="foto-dialog" aria-labelledby="foto-inspector-title" onClose={() => { if (focus) open(undefined); }}>
+        {showInspector && inspector}
+      </dialog>}
     </section>}
   </main></>;
 }
