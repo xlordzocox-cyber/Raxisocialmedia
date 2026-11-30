@@ -3,6 +3,7 @@ import { AgencyNav } from '../agency/AgencyNav';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseWorkspace } from '../persistence/supabaseIdeaRepository';
 import { buildConnections, validateProviderKey, type ConnectionView } from './connectionsModel';
+import { ConnectedApps } from './ConnectedApps';
 import './conexiones.css';
 
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: ConnectionView[] };
@@ -76,5 +77,6 @@ export function ConexionesPage({ client, ownerId }: { client: SupabaseClient; ow
       </div>}
       {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`conexion-notice conexion-notice-${notice.kind}`}>{notice.text}</p>}
     </section>)}
+    <ConnectedApps api={client.auth?.oauth} />
   </main>;
 }

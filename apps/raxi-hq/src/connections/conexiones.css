@@ -15,3 +15,7 @@
 .conexion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .conexion-notice { margin: 0; font-size: 14px; }
 .conexion-notice-ok { color: var(--accent); }
+.apps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.apps-item { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--muted); }
+.apps-item:first-child { padding-top: 0; border-top: 0; }
+.apps-item p { margin: 0; }
