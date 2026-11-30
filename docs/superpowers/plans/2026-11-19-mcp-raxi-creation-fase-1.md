@@ -201,7 +201,8 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
     - `presupuesto` → «Gastado este mes: $2.708 de $10.000.»
     - **Prueba negativa:** `ver_foto` de una toma de ficha `ADULT` (`81d1f145…`) → «No encontré esa foto.» Solo se leyó su id, nunca la imagen.
     - **Auditoría:** 6 llamadas, 6 filas `MCP_*` con `actor_kind = 'AGENT'`, el usuario como actor y sin imágenes, URLs ni tokens.
-- [ ] Probar el conector desde la app móvil.
+- [x] Probar el conector desde la app móvil.
+  - **Hecho (2026-11-30, 00:13 UTC):** Luis lo probó desde la app móvil y funciona. La auditoría registra `MCP_FOTOS`, `MCP_PRESUPUESTO` y `MCP_PERSONAJES`, las tres con resultado `ok`.
 
 ## Criterio de terminado
 - Las 5 herramientas funcionan desde claude.ai (web y móvil) con el login de Luis.
