@@ -144,3 +144,36 @@ test('Fototeca deep link: a stale photo from Agencia still offers the way back',
   assert.match(JSON.stringify(v.toJSON()), /No encontré esa foto/);
   assert.equal(backLinks(v).length, 1);
 });
+
+// ---- Revisión con panel lateral (diseño 2026-11-30): estados, filtros, vistas, anterior/siguiente ----
+import { filterItems, neighbours, parseFilter, parseFotoView, reviewCounts, reviewState } from '../src/portfolio/portfolioModel';
+
+const reviewView = () => buildPortfolio(ws, [collection], [
+  item(1), item(2, { qa_status: 'NEEDS_FIX' }), item(3, { human_decision: 'APPROVED', status: 'READY' }),
+  item(4, { human_decision: 'APPROVED', status: 'PUBLISHED', published_url: 'https://www.instagram.com/p/x/' }),
+  item(5, { human_decision: 'REJECTED', status: 'SKIPPED' }), item(6, { human_decision: 'REJECTED', status: 'SKIPPED', qa_status: 'NEEDS_FIX' }),
+], [1, 2, 3, 4, 5, 6].map(asset));
+
+test('review model: one state per photo, no new transitions; published and discarded win over QA', () => {
+  const its = reviewView().collections[0].items;
+  assert.deepEqual(its.map(reviewState), ['DECIDE', 'FIX', 'APPROVED', 'PUBLISHED', 'REJECTED', 'REJECTED']);
+});
+
+test('review model: filter counts and production order; unknown URL values fall back', () => {
+  const its = reviewView().collections[0].items;
+  assert.deepEqual(reviewCounts(its), { todas: 6, corregir: 1, decidir: 1, aprobadas: 1, publicadas: 1, descartadas: 2 });
+  assert.deepEqual(filterItems(its, 'descartadas').map((i) => i.position), [5, 6]);
+  assert.deepEqual(filterItems(its, 'todas').map((i) => i.position), [1, 2, 3, 4, 5, 6]);
+  assert.equal(parseFotoView('feed'), 'feed');
+  assert.equal(parseFotoView('xx'), 'revision');
+  assert.equal(parseFotoView(null), 'revision');
+  assert.equal(parseFilter('aprobadas'), 'aprobadas');
+  assert.equal(parseFilter('<script>'), 'todas');
+});
+
+test('review model: previous / next inside the current list; a photo outside it goes to the first', () => {
+  const list = reviewView().collections[0].items.slice(0, 3);
+  assert.deepEqual(neighbours(list, 'i1'), { prev: undefined, next: 'i2' });
+  assert.deepEqual(neighbours(list, 'i3'), { prev: 'i2', next: undefined });
+  assert.deepEqual(neighbours(list, 'i9'), { prev: undefined, next: 'i1' });
+});

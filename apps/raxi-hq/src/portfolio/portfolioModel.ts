@@ -142,3 +142,41 @@ export function resolveDeepLink(view: PortfolioView, collectionId: string | null
   const i = c && itemId ? c.items.find((x) => x.id === itemId) : undefined;
   return { collectionId: c?.id, itemId: i?.id, missing: (!!collectionId && !c) || (!!itemId && !i) };
 }
+
+/** One review state per photo, derived from existing fields only (no new transitions). Published and discarded win over QA. */
+export type ReviewState = 'FIX' | 'DECIDE' | 'APPROVED' | 'PUBLISHED' | 'REJECTED';
+export function reviewState(i: PortfolioItem): ReviewState {
+  if (i.status === 'PUBLISHED') return 'PUBLISHED';
+  if (i.decision === 'REJECTED') return 'REJECTED';
+  if (i.qaStatus === 'NEEDS_FIX' || i.qaStatus === 'FAIL') return 'FIX';
+  return i.decision === 'APPROVED' ? 'APPROVED' : 'DECIDE';
+}
+export const REVIEW_LABEL: Record<ReviewState, string> = { FIX: 'Corregir', DECIDE: 'Por decidir', APPROVED: 'Aprobada', PUBLISHED: 'Publicada', REJECTED: 'Descartada' };
+
+export const REVIEW_FILTERS = [
+  { key: 'todas', label: 'Todas' }, { key: 'corregir', label: 'Corregir', state: 'FIX' }, { key: 'decidir', label: 'Por decidir', state: 'DECIDE' },
+  { key: 'aprobadas', label: 'Aprobadas', state: 'APPROVED' }, { key: 'publicadas', label: 'Publicadas', state: 'PUBLISHED' }, { key: 'descartadas', label: 'Descartadas', state: 'REJECTED' },
+] as const satisfies readonly { key: string; label: string; state?: ReviewState }[];
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number]['key'];
+const stateOf = (key: ReviewFilter): ReviewState | undefined => (REVIEW_FILTERS.find((f) => f.key === key) as { state?: ReviewState } | undefined)?.state;
+
+/** Production order (#1 first), narrowed to one review state. */
+export const filterItems = (items: PortfolioItem[], key: ReviewFilter): PortfolioItem[] => {
+  const state = stateOf(key);
+  return [...items].sort((a, b) => a.position - b.position).filter((i) => !state || reviewState(i) === state);
+};
+export const reviewCounts = (items: PortfolioItem[]): Record<ReviewFilter, number> =>
+  Object.fromEntries(REVIEW_FILTERS.map((f) => [f.key, filterItems(items, f.key).length])) as Record<ReviewFilter, number>;
+
+export const FOTO_VIEWS = [{ key: 'revision', label: 'Revisión' }, { key: 'feed', label: 'Feed' }, { key: 'paquete', label: 'Paquete' }] as const;
+export type FotoView = (typeof FOTO_VIEWS)[number]['key'];
+/** URL values are untrusted: anything unknown opens «Revisión · Todas». */
+export const parseFotoView = (v: string | null): FotoView => (FOTO_VIEWS.some((x) => x.key === v) ? v as FotoView : 'revision');
+export const parseFilter = (v: string | null): ReviewFilter => (REVIEW_FILTERS.some((x) => x.key === v) ? v as ReviewFilter : 'todas');
+
+/** Previous / next photo inside the list on screen. A photo no longer in it (e.g. just approved under a filter) goes to the first. */
+export function neighbours(list: { id: string }[], id: string | undefined): { prev?: string; next?: string } {
+  const at = list.findIndex((i) => i.id === id);
+  if (at < 0) return { prev: undefined, next: list[0]?.id };
+  return { prev: list[at - 1]?.id, next: list[at + 1]?.id };
+}
