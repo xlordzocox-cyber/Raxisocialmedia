@@ -376,3 +376,15 @@ test('Archivo inspector: previous / next follow the filter; campaigns link to th
   const link = r.root.findAll((n) => n.type === 'a' && n.props.href === '/fototeca?coleccion=c1');
   assert.equal(link.length, 1);
 });
+
+test('Archivo: a filter closes a hidden photo for good (it does not reopen when the filter is undone)', async () => {
+  const r = await openArchive(archiveClient([]));
+  await act(async () => { button(r, '🔒 Ocultas · NSFW (1)').props.onClick(); });
+  await act(async () => { button(r, 'Ver ocultas').props.onClick(); await tick(); });
+  await act(async () => { r.root.find((n) => n.type === 'button' && n.props['aria-label'] === 'Foto mcp_seedream-4.jpg').props.onClick(); });
+  assert.equal(r.root.findAll((n) => n.type === 'article').length, 1);
+  await act(async () => { button(r, 'Raxi Vox').props.onClick(); await tick(); });
+  await act(async () => { button(r, 'Todas').props.onClick(); await tick(); });
+  assert.equal(r.root.findAll((n) => n.type === 'article').length, 0);
+  assert.doesNotMatch(where(r), /a4/);
+});

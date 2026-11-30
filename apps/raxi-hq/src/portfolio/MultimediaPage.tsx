@@ -67,6 +67,11 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
     return next;
   }, { replace: true }), [setParams]);
   const open = (id: string | undefined) => { setExportFor(undefined); if (hiddenOn) setHiddenFocus(id); else setParam({ foto: id ?? null }); };
+  const articleRef = useRef<HTMLElement | null>(null);
+  /** Anterior / Siguiente / arrows: focus follows the photo, so it is not lost on a button that just became disabled. */
+  const go = (id: string | undefined) => { if (!id) return; open(id); globalThis.requestAnimationFrame?.(() => articleRef.current?.focus({ preventScroll: true })); };
+  /** Filters close the open photo (also a hidden one, kept only in memory) and any export in progress. */
+  const refilter = (patch: Record<string, string | null>) => { setHiddenFocus(undefined); setExportFor(undefined); setParam({ ...patch, foto: null }); };
 
   const reload = useCallback(async () => {
     try { setState({ phase: 'ready', view: await loadMultimedia(client, ownerId) }); }
@@ -100,38 +105,39 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
   const confirmHidden = () => { setAskHidden(false); setHiddenOn(true); setHiddenFocus(undefined); setExportFor(undefined); setParam({ foto: null }); };
   const onInspectorKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    if ((event.target as HTMLElement).closest?.('input, textarea, select, [role="dialog"], dialog.ig-dialog')) return;
-    if (event.key === 'ArrowLeft' && nb.prev) { event.preventDefault(); open(nb.prev); }
-    if (event.key === 'ArrowRight' && nb.next) { event.preventDefault(); open(nb.next); }
+    if ((event.target as HTMLElement).closest?.('input, textarea, select, dialog.ig-dialog')) return;
+    if (event.key === 'ArrowLeft' && nb.prev) { event.preventDefault(); go(nb.prev); }
+    if (event.key === 'ArrowRight' && nb.next) { event.preventDefault(); go(nb.next); }
   };
 
   if (state.phase === 'loading') return <><AgencyHeader /><main className="fototeca" role="status">Cargando Archivo…</main></>;
   if (state.phase === 'error') return <><AgencyHeader /><main className="fototeca"><Header /><p role="alert">{state.message}</p></main></>;
 
   const hidden = section === 'HIDDEN';
+  const urlOf = (a: MediaAsset): string | undefined => (sectionOf(a.level) === section ? urls[a.objectPath] : undefined);
   const Title = wide ? 'h3' : 'h1';
-  const inspector = current && <article className="foto-detail" tabIndex={-1} aria-label="Detalle de la foto" onKeyDown={onInspectorKey}>
+  const inspector = current && <article className="foto-detail" tabIndex={-1} aria-label="Detalle de la foto" onKeyDown={onInspectorKey} ref={(el) => { articleRef.current = el; }}>
     <div className="foto-inspector-nav" role="group" aria-label="Recorrer fotos">
-      <button type="button" disabled={!nb.prev} onClick={() => open(nb.prev)}>‹ Anterior</button>
-      <button type="button" disabled={!nb.next} onClick={() => open(nb.next)}>Siguiente ›</button>
+      <button type="button" disabled={!nb.prev} onClick={() => go(nb.prev)}>‹ Anterior</button>
+      <button type="button" disabled={!nb.next} onClick={() => go(nb.next)}>Siguiente ›</button>
       <button type="button" className="foto-inspector-close" onClick={() => open(undefined)}>Cerrar</button>
     </div>
-    <div className="foto-detail-media">{urls[current.objectPath] ? <img src={urls[current.objectPath]} alt={current.ariaFile ?? 'Foto archivada'} /> : <span className="foto-missing">Cargando…</span>}</div>
+    <div className="foto-detail-media">{urlOf(current) ? <img src={urlOf(current)} alt={current.ariaFile ?? 'Foto archivada'} /> : <span className="foto-missing">Cargando…</span>}</div>
     <div className="foto-detail-body">
       <Title id="media-inspector-title" className="foto-inspector-title">{current.characterId ? characterLabel(current.characterId) : 'Sin personaje'}</Title>
       <p><b>{current.level ? LEVEL_LABEL[current.level] : 'Sin clasificar'}</b> · {new Date(current.createdAt).toLocaleString('es-MX')}</p>
       {current.campaignRefs.length
         ? <p>Campañas: {current.campaignRefs.map((c, k) => <span key={c.id}>{k > 0 && ', '}<Link to={`/fototeca?coleccion=${encodeURIComponent(c.id)}`}>{c.title}</Link></span>)}</p>
         : <p>Sin campaña en la Fototeca</p>}
-      {urls[current.objectPath] && <a className="foto-download" href={urls[current.objectPath]} download target="_blank" rel="noreferrer">Abrir original</a>}
+      {urlOf(current) && <a className="foto-download" href={urlOf(current)} download target="_blank" rel="noreferrer">Abrir original</a>}
       {/* Only classified photos of a model can be a series base: an unclassified photo is never assumed public. */}
       {current.characterId && current.level && <Link className="foto-download" to={`/series/nueva?base=${current.id}&modelo=${current.characterId}`}>Crear serie de continuidad</Link>}
       {current.characterId && !current.level && <p className="foto-meta">Clasifica su nivel para poder crear una serie con esta foto.</p>}
       {/* Instagram is public: only PUBLIC photos; unclassified ones say why; NSFW/EXPLICIT show nothing (the server also refuses). */}
-      {current.level === 'PUBLIC' && <button type="button" disabled={!urls[current.objectPath]} onClick={() => setExportFor(current.id)}>Exportar para Instagram</button>}
+      {current.level === 'PUBLIC' && <button type="button" disabled={!urlOf(current)} onClick={() => setExportFor(current.id)}>Exportar para Instagram</button>}
       {!current.level && <p className="foto-meta">Clasifica su nivel para exportarla</p>}
       {current.level === 'PUBLIC' && <InstagramVariants key={`igv-${current.id}`} client={client} variants={state.view.variants[current.id] ?? []} />}
-      {current.level === 'PUBLIC' && urls[current.objectPath] && <InstagramExportDialog key={`igd-${current.id}`} client={client} asset={current} imageUrl={urls[current.objectPath]}
+      {current.level === 'PUBLIC' && urlOf(current) && <InstagramExportDialog key={`igd-${current.id}`} client={client} asset={current} imageUrl={urlOf(current)!}
         open={exportFor === current.id} onClose={() => setExportFor(undefined)} onExported={() => void reload()} {...instagram} />}
       <details className="foto-tech"><summary>Detalles técnicos</summary>
         <p className="foto-meta">{current.ariaFile ? `${current.ariaFile} · ` : ''}{`SHA-256 ${current.sha256} · ${(current.byteSize / 1024).toFixed(0)} KB`}</p>
@@ -151,9 +157,9 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
       {section === 'UNCLASSIFIED' && <p className="foto-meta">Fotos archivadas sin nivel de contenido. No se muestran entre las públicas hasta clasificarlas.</p>}
       {hidden && <p className="foto-meta">Solo para Fanvue. Nunca se usan en Instagram ni en redes públicas.</p>}
       <div className="media-filters" role="group" aria-label="Filtrar">
-        <button type="button" aria-pressed={character === 'ALL'} onClick={() => setParam({ modelo: null, foto: null })}>Todas</button>
-        {characters.map((ch) => <button key={ch} type="button" aria-pressed={character === ch} onClick={() => setParam({ modelo: ch, foto: null })}>{characterLabel(ch)}</button>)}
-        <button type="button" aria-pressed={onlyLoose} onClick={() => setParam({ suelta: onlyLoose ? null : '1', foto: null })}>Sin campaña</button>
+        <button type="button" aria-pressed={character === 'ALL'} onClick={() => refilter({ modelo: null })}>Todas</button>
+        {characters.map((ch) => <button key={ch} type="button" aria-pressed={character === ch} onClick={() => refilter({ modelo: ch })}>{characterLabel(ch)}</button>)}
+        <button type="button" aria-pressed={onlyLoose} onClick={() => refilter({ suelta: onlyLoose ? null : '1' })}>Sin campaña</button>
       </div>
       <p className="foto-meta">{`${shown.length} de ${state.view.assets.length} fotos archivadas · las más recientes primero. Solo aparecen las fotos ya archivadas en Raxi HQ.`}</p>
       <div className="foto-workspace">
@@ -163,7 +169,7 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
             <h3 className="media-day">{g.day}</h3>
             <div className="foto-grid media-grid" role="list">
               {g.assets.map((a) => <button key={a.id} role="listitem" type="button" className={`foto-tile${hidden ? ' media-blur' : ''}`} aria-pressed={a.id === focus} aria-label={`Foto ${a.ariaFile ?? a.id}`} onClick={() => open(a.id)}>
-                <TileImage src={urls[a.objectPath]} alt={a.ariaFile ?? 'Foto archivada'} />
+                <TileImage src={urlOf(a)} alt={a.ariaFile ?? 'Foto archivada'} />
                 {!a.campaigns.length && <span className="foto-tag" aria-hidden="true">Sin campaña</span>}
               </button>)}
             </div>
