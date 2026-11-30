@@ -173,9 +173,10 @@ La Fase 2 (preparar, generar, elegir y descartar, con presupuesto semanal) y la 
     - **v3 (`460c136`), ACTIVE:** usa `https://deno.land/x/imagescript@1.3.0/mod.ts` (WASM), importado solo al llamar a `ver_foto`. Los 5 archivos desplegados coinciden con el repo.
     - `POST` sin token → 401 con `WWW-Authenticate`; token falso → 401; `oauth-protected-resource` → 200.
     - Falta comprobar que ImageScript de Deno funciona al llamar a `ver_foto` (Tarea 8).
-- [ ] Publicar la página de consentimiento en el preview de Vercel (`raxi-hq-staging`) y confirmar que el Site URL apunta a ese origen (Tarea 0).
+- [x] Publicar la página de consentimiento en el preview de Vercel (`raxi-hq-staging`) y confirmar que el Site URL apunta a ese origen (Tarea 0).
   - **Push hecho:** `feat/v11-mcp` → `460c136`. El preview `raxi-hq-staging-ddu1ydzd1-…` quedó READY (alias fijo de la rama: `raxi-hq-staging-git-feat-v11-mcp-xlordzocox-cybers-projects.vercel.app`).
   - **Problema encontrado:** el Site URL de Auth (`https://raxi-hq-staging.vercel.app`, que puse en la Tarea 0) no es un dominio de este proyecto de Vercel y responde 404. El proyecto no tiene ninguna versión de producción. El servidor OAuth manda a `<Site URL>/oauth/consent`, así que la Tarea 8 fallaría. Hay que corregir el Site URL; lo decide Luis.
+  - **Corregido (2026-11-29, Luis aprobó):** el Site URL de staging es ahora `https://raxi-hq-staging-git-feat-v11-mcp-xlordzocox-cybers-projects.vercel.app`, la dirección fija de la rama. Ya la cubrían las Redirect URLs. Lo comprobé recargando el panel. El preview pide iniciar sesión en Vercel (protección SSO del proyecto), así que no pude ver la página sin la sesión de Luis.
 - [x] Commit y push de la rama.
 
 ### Tarea 8 — Conexión y prueba real (Luis + Claude)
