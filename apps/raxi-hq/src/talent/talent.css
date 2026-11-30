@@ -21,3 +21,7 @@
 .talent-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--status-warn); border-radius: var(--radius-md); }
 .talent-confirm p { flex-basis: 100%; margin: 0; color: var(--ink); }
 .talent-history li { color: var(--muted); font-size: var(--text-sm); }
+/* TalentCard (UX-02 / VIS-05) */
+.talent-card .talent-name { font-size: var(--text-2xl); line-height: 1.1; }
+.talent-identity-locked { color: var(--status-ok); }
+.talent-identity-draft { color: var(--status-warn); }

@@ -229,11 +229,20 @@ const renderProfile = async (client: SupabaseClient) => {
 };
 const byText = (r: ReactTestRenderer, label: string) => r.root.findAll((n) => n.type === 'button' && n.children.join('') === label)[0];
 
-test('Talento list: the whole roster, each linking to its profile', async () => {
+test('Talento list: the whole roster as talent cards (portrait + identity), each linking to its profile', async () => {
+  const locked = version(1, 'LOCKED');
+  const client = {
+    rpc: async () => ({ data: { id: ws, ownerId: owner, name: 'raxi-hq' }, error: null }),
+    from: (name: string) => ({ select: () => ({ eq: async () => ({ data: name === 'raxi_identity_versions' ? [locked] : name === 'raxi_assets' ? [{ ...ref('r1', 'FRONT'), mime_type: 'image/jpeg', byte_size: 1000, external_asset_id: null }] : [], error: null }) }) }),
+    storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: 'https://signed.example/' + p })), error: null }) }) },
+  } as unknown as SupabaseClient;
   let r!: ReactTestRenderer;
-  await act(async () => { r = create(<MemoryRouter><TalentListPage /></MemoryRouter>); });
+  await act(async () => { r = create(<MemoryRouter><TalentListPage client={client} ownerId={owner} /></MemoryRouter>); });
   const hrefs = r.root.findAllByType('a').map((a) => a.props.href);
-  assert.ok(hrefs.includes('/talento/raxi-vox') && hrefs.includes('/talento/vesper-corvus'));
+  assert.ok(hrefs.includes('/talento/raxi-vox') && hrefs.includes('/talento/vesper-corvus'), 'roster is listed while loading');
+  await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+  assert.match(JSON.stringify(r.toJSON()), /Identidad bloqueada · v1/);
+  assert.ok(r.root.findAllByType('img').some((i) => i.props.src === 'https://signed.example/' + ws + '/references/raxi-vox/r1.jpg'));
 });
 
 test('Talento profile: shows each 360 angle, missing ones included, read with RLS only', async () => {

@@ -157,3 +157,44 @@ test('agency model: portrait is the locked identity front reference, then the ne
   assert.equal(none.portraitPath, `${ws}/a1/original.jpg`, 'falls back to the newest PUBLIC archive photo');
   assert.deepEqual(none.identity, { status: 'NONE' });
 });
+
+const textIn = (n: ReactTestRenderer['root'] | string): string => (typeof n === 'string' ? n : n.children.map((c) => textIn(c as ReactTestRenderer['root'] | string)).join(''));
+
+test('Agencia page: each pending photo links to its exact campaign and photo; preview only for PUBLIC', async () => {
+  const { client } = fakeClient({ raxi_portfolio_collections: collections, raxi_portfolio_items: items, raxi_assets: assets });
+  const r = await render(client);
+  const review = r.root.findAll((n) => n.type === 'a' && textIn(n) === 'Revisar').map((a) => a.props.href);
+  assert.deepEqual(review, ['/fototeca?coleccion=c1&foto=i2&desde=agencia', '/fototeca?coleccion=c1&foto=i1&desde=agencia'], 'QA fix first');
+  const cards = r.root.findAll((n) => n.type === 'li' && String(n.props.className).includes('agency-pending'));
+  assert.equal(cards[0].findAllByType('img').length, 0, 'NSFW photo: no preview');
+  assert.match(textIn(cards[0]), /Sin vista previa/);
+  assert.deepEqual(cards[1].findAllByType('img').map((i) => i.props.src), [`https://signed.example/${ws}/a1/original.jpg`]);
+  assert.deepEqual(r.root.findAll((n) => n.type === 'a' && textIn(n) === 'Abrir en Fototeca').map((a) => a.props.href), ['/fototeca?coleccion=c1']);
+  assert.match(textIn(r.root), /Por corregir/);
+});
+
+test('Agencia page: the queue shows 6, and «Ver las N restantes» shows the rest', async () => {
+  const many = Array.from({ length: 8 }, (_, n) => item('m' + n, 'c1', n + 1, { asset_id: 'a1' }));
+  const { client } = fakeClient({ raxi_portfolio_collections: collections, raxi_portfolio_items: many, raxi_assets: assets });
+  const r = await render(client);
+  const count = () => r.root.findAll((n) => n.type === 'a' && textIn(n) === 'Revisar').length;
+  assert.equal(count(), 6);
+  const more = r.root.findAll((n) => n.type === 'button' && textIn(n) === 'Ver las 2 restantes')[0];
+  await act(async () => { more.props.onClick(); });
+  assert.equal(count(), 8);
+  assert.equal(r.root.findAll((n) => n.type === 'button' && textIn(n).startsWith('Ver las')).length, 0);
+});
+
+test('Agencia page: talent cards show portrait and identity state, read-only', async () => {
+  const all = [...assets, ref('r1', 'vesper-corvus')];
+  const { client, calls } = fakeClient({ raxi_portfolio_collections: collections, raxi_portfolio_items: items, raxi_assets: all, raxi_identity_versions: [idv('vesper-corvus', 2, 'LOCKED', ['r1'])] });
+  const r = await render(client);
+  const card = r.root.findAll((n) => n.type === 'li' && String(n.props.className).includes('talent-card') && textIn(n).includes('Vesper'))[0];
+  assert.deepEqual(card.findAllByType('img').map((i) => i.props.src), [`https://signed.example/${ws}/references/vesper-corvus/r1.jpg`]);
+  assert.match(textIn(card), /Identidad bloqueada · v2/);
+  assert.ok(card.findAllByType('a').some((a) => a.props.href === '/talento/vesper-corvus' && textIn(a) === 'Abrir ficha'));
+  const raxi = r.root.findAll((n) => n.type === 'li' && String(n.props.className).includes('talent-card') && textIn(n).includes('Raxi'))[0];
+  assert.match(textIn(raxi), /Sin identidad/);
+  assert.match(textIn(raxi), /Sin foto pública todavía/);
+  assert.deepEqual(calls, ['rpc:raxi_get_workspace']);
+});
