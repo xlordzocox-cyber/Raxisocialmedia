@@ -1,6 +1,6 @@
 import { AgencyHeader } from '../agency/AgencyHeader';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { callSheet, DEFAULT_MODEL, STATUS_LABEL, usd } from '../creator/creatorModel';
 import { CHANNELS, CHANNEL_LABEL, isAdultChannel, seriesBusy, validScenes, type Channel, type SeriesQuote, type SeriesView } from './seriesModel';
@@ -8,6 +8,8 @@ import '../talent/talent.css';
 import '../creator/creator.css';
 import { BackLink, ToolStep, ToolSummary } from '../tools/ToolParts';
 import { characterLabel } from '../portfolio/mediaModel';
+/** Channels known to be public; anything else that is not Fanvue says «Sin confirmar» rather than «Público». */
+const PUBLIC_CHANNELS: readonly string[] = ['INSTAGRAM', 'INSTAGRAM_STORY', 'TEASER'];
 
 const Shell = ({ children }: { children: React.ReactNode }) => <div className="agency">
   <AgencyHeader section="Series" />
@@ -23,6 +25,7 @@ export function NewSeriesPage({ client, characterId, baseAssetId }: { client: Su
   const [title, setTitle] = useState('');
   const [attest, setAttest] = useState(false);
   const [quote, setQuote] = useState<SeriesQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>();
   const body = { character: characterId, baseAssetId, channel, scenes: scenes.map((s) => s.trim()), model: DEFAULT_MODEL, resolution: '1.5k' };
@@ -36,10 +39,11 @@ export function NewSeriesPage({ client, characterId, baseAssetId }: { client: Su
     });
   }, [client, baseAssetId]);
   useEffect(() => {
+    setQuoteError(undefined);
     if (!validScenes(scenes)) { setQuote(null); return; }
     let live = true;
-    callSheet<SeriesQuote>(client, { action: 'SERIES_QUOTE', ...body }).then((q) => { if (live) { setQuote(q); setNotice(undefined); } })
-      .catch((e: Error) => { if (live) { setQuote(null); setNotice(e.message); } });
+    callSheet<SeriesQuote>(client, { action: 'SERIES_QUOTE', ...body }).then((q) => { if (live) setQuote(q); })
+      .catch((e: Error) => { if (live) { setQuote(null); setQuoteError(e.message); } });
     return () => { live = false; };
   }, [client, channel, scenes.join('\u0000')]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -83,9 +87,9 @@ export function NewSeriesPage({ client, characterId, baseAssetId }: { client: Su
       </ToolStep>
       <ToolStep n={4} title="Confirmar y crear">
       <label className="creator-attest"><input id="series-attest" type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> Es un personaje creado con IA: no es la imagen de otra persona real.</label>
-      <ToolSummary facts={[['Modelo', characterLabel(characterId)], ['Canal', CHANNEL_LABEL[channel]], ['Nivel', adult ? 'Fanvue' : 'Público'], ['Fotos', String(scenes.filter((s) => s.trim()).length)]]}
+      <ToolSummary facts={[['Modelo', characterLabel(characterId)], ['Canal', CHANNEL_LABEL[channel]], ['Nivel', adult ? 'Fanvue' : PUBLIC_CHANNELS.includes(channel) ? 'Público' : 'Sin confirmar'], ['Fotos', String(scenes.filter((s) => s.trim()).length)]]}
         meter={quote ? `${usd(quote.perPhotoMills)} por foto · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
-        reason={!validScenes(scenes) ? 'Escribe entre 2 y 6 escenas para ver el costo.' : adult && !nsfw ? 'Enciende NSFW para crear una serie de Fanvue.' : !quote ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={notice}>
+        reason={adult && !nsfw ? 'Enciende NSFW para crear una serie de Fanvue.' : !validScenes(scenes) ? 'Escribe entre 2 y 6 escenas para ver el costo.' : !quote && !quoteError ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={quoteError ?? notice}>
         <button type="button" id="series-start" disabled={!canStart} onClick={() => { void start(); }}>{`Crear serie${quote ? ` · ${usd(quote.totalMills)}` : ''}`}</button>
       </ToolSummary>
       </ToolStep>

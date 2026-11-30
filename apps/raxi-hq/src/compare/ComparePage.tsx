@@ -1,6 +1,6 @@
 import { AgencyHeader } from '../agency/AgencyHeader';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../auth/client';
@@ -38,6 +38,7 @@ export function NewComparePage({ client, characterId }: { client: SupabaseClient
   const navigate = useNavigate();
   const [scenes, setScenes] = useState<string[]>(SUGGESTED_SCENES[characterId] ?? ['']);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string>();
   const [attest, setAttest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -45,10 +46,11 @@ export function NewComparePage({ client, characterId }: { client: SupabaseClient
   const key = clean.join('\n');
 
   useEffect(() => {
+    setQuoteError(undefined);
     if (!clean.length) { setQuote(null); return; }
     let live = true;
     callSheet<Quote>(client, { action: 'MODELTEST_QUOTE', character: characterId, scenes: clean })
-      .then((q) => { if (live) setQuote(q); }).catch((e: Error) => { if (live) { setQuote(null); setNotice(e.message); } });
+      .then((q) => { if (live) setQuote(q); }).catch((e: Error) => { if (live) { setQuote(null); setQuoteError(e.message); } });
     return () => { live = false; };
   }, [client, characterId, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,7 +82,7 @@ export function NewComparePage({ client, characterId }: { client: SupabaseClient
       <label className="creator-attest"><input id="cmp-attest" type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> {NAMES[characterId] ?? 'La modelo'} es un personaje creado con IA y no la imagen de una persona real.</label>
       <ToolSummary facts={[['Modelo', NAMES[characterId] ?? characterId], ['Nivel', 'Público'], ['Fotos', String(clean.length * 2)]]}
         meter={quote ? `${usd(quote.perSceneMills)} por escena (2 fotos) · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
-        reason={!clean.length ? 'Escribe al menos una escena.' : !quote ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={notice}>
+        reason={!clean.length ? 'Escribe al menos una escena.' : !quote && !quoteError ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={quoteError ?? notice}>
         <button type="button" id="cmp-start" disabled={busy || !attest || !quote || !clean.length} onClick={() => { void start(); }}>
           {`Comparar ${clean.length === 1 ? '1 escena' : `${clean.length} escenas`}${quote ? ` · ${usd(quote.totalMills)}` : ''}`}</button>
       </ToolSummary>

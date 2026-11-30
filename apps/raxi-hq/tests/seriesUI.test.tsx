@@ -84,3 +84,12 @@ test('series detail: a Fanvue series shows nothing until NSFW is turned on', asy
   await act(async () => { r.root.findByProps({ id: 'series-detail-nsfw' }).props.onChange({ target: { checked: true } }); });
   assert.ok(r.root.findAllByType('img').length >= 3);
 });
+
+test('new series summary: Fanvue with NSFW off says to turn NSFW on (not to write scenes), and the level is Fanvue', async () => {
+  const { client } = fakeClient('NSFW');
+  const r = await render(<NewSeriesPage client={client} characterId="vesper-corvus" baseAssetId="base-nsfw" />);
+  await act(async () => { r.root.findByProps({ id: 'series-channel' }).props.onChange({ target: { value: 'FANVUE_FEED' } }); await settle(); });
+  assert.match(text(r), /Enciende NSFW para crear una serie de Fanvue/);
+  assert.doesNotMatch(text(r), /Escribe entre 2 y 6 escenas para ver el costo/);
+  assert.match(text(r), /"Fanvue"/);
+});

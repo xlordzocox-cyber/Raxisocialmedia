@@ -33,8 +33,8 @@ Hay una sola opción razonable: estilos compartidos y una reorganización del ma
 **3. Pasos visibles.** Bloques numerados con título, todos abiertos y sin asistente. Se mantienen los mismos campos, ids y validaciones.
 - **Recrear:**
   1. Foto objetivo.
-  2. Prompt (modo, indicaciones, preparar).
-  3. Estilo y canal.
+  2. Estilo y canal (van antes del prompt: cambiarlos descarta el prompt ya preparado, que cuesta).
+  3. Prompt (modo, indicaciones, preparar).
   4. Revisar y crear (prompt editable, variantes, confirmación y botón).
 - **Series (nueva):**
   1. Foto base y nombre.

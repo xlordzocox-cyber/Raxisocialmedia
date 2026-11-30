@@ -11,10 +11,11 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
 }
 
 /** A numbered, always-open step. */
-export function ToolStep({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+export function ToolStep({ n, title, level = 2, children }: { n: number; title: string; level?: 2 | 3; children: ReactNode }) {
   const id = `tool-step-${n}-${useId().replace(/:/g, '')}`; // unique: Creador shows two sheets with their own steps
+  const H = level === 3 ? 'h3' : 'h2';
   return <section className="tool-step" aria-labelledby={id}>
-    <h2 id={id}><span className="tool-step-n" aria-hidden="true">{n}</span>{title}</h2>
+    <H id={id} className="tool-step-title"><span className="tool-step-n" aria-hidden="true">{n}</span>{title}</H>
     {children}
   </section>;
 }

@@ -1,6 +1,6 @@
 import { AgencyHeader } from '../agency/AgencyHeader';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { callSheet, DEFAULT_MODEL, STATUS_LABEL, usd } from '../creator/creatorModel';
 import { CHANNEL_LABEL, CHANNEL_LEVEL, CHECKLIST_LABEL, DEFAULT_STYLE, levelTag, PROMPTER_ESTIMATE, readTarget, recreateBusy, STYLE_LABEL, STYLE_TEMPLATE,
@@ -28,6 +28,7 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
   const [fix, setFix] = useState('');
   const [variants, setVariants] = useState(2);
   const [quote, setQuote] = useState<RecreateQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string>();
   const [attest, setAttest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -36,10 +37,11 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
   const manual = mode === 'MANUAL';
 
   useEffect(() => {
+    setQuoteError(undefined);
     if (!prepared) { setQuote(null); return; }
     let live = true;
     callSheet<RecreateQuote>(client, { action: 'RECREATE_QUOTE', character: characterId, channel, style, model: DEFAULT_MODEL, variants })
-      .then((q) => { if (live) setQuote(q); }).catch((e: Error) => { if (live) { setQuote(null); setNotice(e.message); } });
+      .then((q) => { if (live) setQuote(q); }).catch((e: Error) => { if (live) { setQuote(null); setQuoteError(e.message); } });
     return () => { live = false; };
   }, [client, characterId, channel, style, variants, prepared]);
 
@@ -116,6 +118,10 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
         {promptSpent > 0 && <span className="creator-meter">{`Prompter en esta foto: ${usd(promptSpent)}`}</span>}
       </div>
       {!prepared && notice && <p role="alert" className="agency-meta">{notice}</p>}
+      {!prepared && <ToolSummary facts={[['Modelo', NAMES[characterId] ?? characterId], ['Canal', CHANNEL_LABEL[channel]], ['Nivel', tag ?? 'Público']]}
+        reason={manual ? 'Usa tu foto y escribe el prompt para ver el costo.' : 'Prepara el prompt para ver el costo de las fotos.'}>
+        <button type="button" disabled>Crear fotos</button>
+      </ToolSummary>}
       </ToolStep>
       {prepared && <ToolStep n={4} title="Revisar y crear"><div>
         {!manual && <p className="agency-meta">{prepared.summary}</p>}
@@ -141,7 +147,7 @@ export function NewRecreatePage({ client, characterId, read = readTarget }: { cl
         <label className="creator-attest"><input id="rc-attest" type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> {NAMES[characterId] ?? 'La modelo'} es un personaje creado con IA{adult ? ', claramente adulta,' : ''} y no se copia la identidad de la persona de la foto objetivo.</label>
         <ToolSummary facts={[['Modelo', NAMES[characterId] ?? characterId], ['Canal', CHANNEL_LABEL[channel]], ['Nivel', tag ?? 'Público'], ['Fotos', String(variants)]]}
           meter={quote ? `${usd(quote.perPhotoMills)} por foto · Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
-          reason={!quote ? 'Calculando el costo…' : !prompt.trim() ? 'El prompt no puede quedar vacío.' : adult && !adultText.trim() ? 'Escribe el vestuario y la parte adulta.' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={notice}>
+          reason={!quote && !quoteError ? 'Calculando el costo…' : !prompt.trim() ? 'El prompt no puede quedar vacío.' : adult && !adultText.trim() ? 'Escribe el vestuario y la parte adulta.' : !attest ? 'Marca la confirmación para continuar.' : undefined} error={quoteError ?? notice}>
           <button type="button" id="rc-start" disabled={!canStart} onClick={() => { void start(); }}>{`Crear ${variants === 1 ? '1 foto' : `${variants} fotos`}${quote ? ` · ${usd(quote.totalMills)}` : ''}${tag ? ` · ${tag}` : ''}`}</button>
         </ToolSummary>
       </div></ToolStep>}

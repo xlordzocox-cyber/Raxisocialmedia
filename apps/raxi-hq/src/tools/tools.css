@@ -3,7 +3,7 @@
 .tool-back a:hover { color: var(--ink); text-decoration: underline; }
 .tool-back a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tool-step { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.tool-step h2 { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-lg); }
+.tool-step-title { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-lg); }
 .tool-step-n { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-pill); border: 1px solid var(--accent); color: var(--accent); font-size: var(--text-sm); font-weight: 700; }
 .tool-summary { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
 .tool-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; }
@@ -14,7 +14,7 @@
 .tool-summary-actions button { min-height: 44px; padding: 0 var(--space-5); border-color: var(--accent); font-weight: 600; }
 .tool-summary-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tool-summary-why { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-.tool-summary-error { color: var(--status-warn); }
+.tool-summary-error { color: var(--status-danger); }
 .tool-ref { width: 100%; max-width: 240px; border-radius: var(--radius-md); display: block; }
 .tool-ref-sm { max-width: 160px; }
 /* Form controls of the four tools, like Talento. */
@@ -26,5 +26,7 @@
 .creator input[type='file']::file-selector-button { min-height: 44px; margin-inline-end: var(--space-3); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .creator input:focus-visible, .creator select:focus-visible, .creator textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .creator label:not(.creator-attest):not(.talent-switch):not(.talent-ref):not(.creator-own) { color: var(--muted); font-size: var(--text-sm); }
+.creator .creator-own input[type='file'] { max-width: 180px; }
+.creator .talent-actions textarea { flex: 1 1 240px; width: auto; }
 .compare-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .compare-pair .creator-take img, .compare-pair .talent-missing { aspect-ratio: 3 / 4; object-fit: contain; background: var(--surface-2); }

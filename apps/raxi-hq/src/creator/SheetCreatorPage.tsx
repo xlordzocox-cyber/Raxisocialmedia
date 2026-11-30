@@ -1,6 +1,5 @@
 import { AgencyHeader } from '../agency/AgencyHeader';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadTalent } from '../talent/TalentProfilePage';
 import type { TalentProfile } from '../talent/talentModel';
@@ -51,6 +50,7 @@ function SheetSection({ client, characterId, level, talent, onChange, pollMs }: 
   const [selected, setSelected] = useState<string[]>([]);
   const [attest, setAttest] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string>();
   const [adultTemplate, setAdultTemplate] = useState('');
   const [change, setChange] = useState<Partial<Record<SheetView, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -66,9 +66,10 @@ function SheetSection({ client, characterId, level, talent, onChange, pollMs }: 
 
   useEffect(() => { void callSheet<SheetRun | { runId: null }>(client, { action: 'LATEST', character: characterId, level }).then((r) => { if (r?.runId) setRun(r as SheetRun); }).catch(() => undefined); }, [client, characterId, level]);
   useEffect(() => {
+    setQuoteError(undefined);
     if (level === 'GENERAL' && selected.length === 0) { setQuote(null); return; }
     let live = true;
-    callSheet<Quote>(client, { action: 'QUOTE', ...base }).then((q) => { if (live) setQuote(q); }).catch((e) => { if (live) { setQuote(null); setNotice({ kind: 'error', text: e.message }); } });
+    callSheet<Quote>(client, { action: 'QUOTE', ...base }).then((q) => { if (live) setQuote(q); }).catch((e) => { if (live) { setQuote(null); setQuoteError(e.message); } });
     return () => { live = false; };
   }, [client, characterId, level, selected.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -111,7 +112,7 @@ function SheetSection({ client, characterId, level, talent, onChange, pollMs }: 
     <h2>{level === 'ADULT' ? 'Ficha adulta · NSFW, solo Fanvue' : 'Ficha general · con ropa'}</h2>
     <p className="agency-meta">Modelo: Seedream 5.5 (WaveSpeed) · 1k{level === 'ADULT' ? ' · basada en la cara y el cuerpo de frente de la ficha general' : ''}</p>
 
-    {level === 'GENERAL' && <ToolStep n={1} title="Sus fotos (1 a 3)"><div className="creator-sources">
+    {level === 'GENERAL' && <ToolStep level={3} n={1} title="Sus fotos (1 a 3)"><div className="creator-sources">
       {sources.length === 0 && <p className="agency-meta">Todavía no hay fotos de la modelo.</p>}
       <ul>{sources.map((s) => <li key={s.id}><label className="talent-ref">
         {talent.urls[s.objectPath] ? <img src={talent.urls[s.objectPath]} alt="Foto de la modelo" loading="lazy" /> : <div className="talent-missing">Sin vista previa</div>}
@@ -121,17 +122,17 @@ function SheetSection({ client, characterId, level, talent, onChange, pollMs }: 
       <input id="source-file" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { void upload('SOURCE', e.target.files?.[0]); }} />
     </div></ToolStep>}
 
-    {level === 'ADULT' && <ToolStep n={1} title="Plantilla (opcional)"><div>
+    {level === 'ADULT' && <ToolStep level={3} n={1} title="Plantilla (opcional)"><div>
       <label htmlFor="adult-template">Plantilla de la ficha adulta (opcional; vacía usa el desnudo artístico neutral por defecto)</label>
       <textarea id="adult-template" rows={3} maxLength={1500} value={adultTemplate} disabled={busy} onChange={(e) => setAdultTemplate(e.target.value)} />
     </div></ToolStep>}
 
-    <ToolStep n={2} title="Crear">
+    <ToolStep level={3} n={2} title="Crear">
     <label className="creator-attest"><input id={`${prefix}-attest`} type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} /> Es un personaje creado con IA: no es la imagen de otra persona real.</label>
     <ToolSummary facts={[['Modelo', talent.profile.name], ['Ficha', level === 'ADULT' ? 'Adulta · solo Fanvue' : 'General · Público'], ['Generador', 'Seedream 5.5 · 1k']]}
       meter={quote ? `Gastado este mes: ${usd(quote.spentMills)} de ${usd(quote.capMills)}` : undefined}
-      reason={level === 'GENERAL' && selected.length === 0 ? 'Elige al menos una foto para ver el costo.' : isBusy(run) ? 'Hay una ficha en curso; espera a que termine.' : !quote ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined}
-      error={notice?.kind === 'error' ? notice.text : undefined}>
+      reason={level === 'GENERAL' && selected.length === 0 ? 'Elige al menos una foto para ver el costo.' : isBusy(run) ? 'Hay una ficha en curso; espera a que termine.' : !quote && !quoteError ? 'Calculando el costo…' : !attest ? 'Marca la confirmación para continuar.' : undefined}
+      error={quoteError ?? (notice?.kind === 'error' ? notice.text : undefined)}>
       <button type="button" id={`${prefix}-start`} disabled={!canStart} onClick={() => { void start(); }}>{startLabel}</button>
     </ToolSummary>
     {notice?.kind === 'ok' && <p role="status" className="agency-meta">{notice.text}</p>}
