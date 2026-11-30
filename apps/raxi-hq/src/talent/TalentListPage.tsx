@@ -29,7 +29,7 @@ export function TalentListPage({ client, ownerId }: { client: SupabaseClient; ow
       {state.phase === 'error' && <p role="alert">{state.message}</p>}
       <ul className="talent-roster" aria-busy={state.phase === 'loading'}>
         {state.phase === 'ready'
-          ? state.talent.map((t) => <TalentCard key={t.id} level={2} talent={t} url={t.portraitPath ? state.urls[t.portraitPath] : undefined} />)
+          ? state.talent.map((t) => <TalentCard key={t.id} level={2} talent={t} url={t.coverPath ? state.urls[t.coverPath] : undefined} />)
           : roster.map((t) => <TalentCard key={t.id} level={2} talent={t} loading={state.phase === 'loading'} />)}
       </ul>
     </main>

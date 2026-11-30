@@ -16,7 +16,7 @@ const QUEUE = 6;
 const CHANNEL_LABEL: Record<string, string> = { INSTAGRAM: 'Instagram', INSTAGRAM_STORY: 'Stories', TEASER: 'Teaser', FANVUE_FEED: 'Fanvue feed', FANVUE_CHAT: 'Fanvue chat' };
 
 /** Owner-only reads (RLS). Read-only page: no writes, no generation, no cost. */
-/** Signs talent portraits plus the first `previews` pending photos (the visible queue); the rest are signed on demand. */
+/** Signs talent cover photos plus the first `previews` pending photos (the visible queue); the rest are signed on demand. */
 export async function loadAgency(client: SupabaseClient, ownerId: string, { previews = QUEUE }: { previews?: number } = {}): Promise<{ view: AgencyView; urls: Record<string, string> }> {
   const ws = await client.rpc('raxi_get_workspace');
   if (ws.error || !ws.data) throw new Error('No se encontró tu workspace.');
@@ -31,7 +31,7 @@ export async function loadAgency(client: SupabaseClient, ownerId: string, { prev
   // Identity is optional here: if it cannot be read, cards say «Sin identidad» and fall back to the archive photo.
   const identities = v.error || !Array.isArray(v.data) ? undefined : { workspaceId, versions: v.data, assets: a.data };
   const view = buildAgency(buildPortfolio(workspaceId, c.data, i.data, a.data), buildMedia(workspaceId, a.data, i.data, c.data), identities);
-  const paths = [...new Set([...view.talent.map((t) => t.portraitPath), ...view.pending.slice(0, previews).map((p) => p.previewPath)].filter((p): p is string => !!p))];
+  const paths = [...new Set([...view.talent.map((t) => t.coverPath), ...view.pending.slice(0, previews).map((p) => p.previewPath)].filter((p): p is string => !!p))];
   return { view, urls: await signPaths(client, paths) };
 }
 
@@ -93,7 +93,7 @@ export function AgenciaPage({ client, ownerId }: { client: SupabaseClient; owner
         <section aria-labelledby="ag-talento" className="agency-section">
           <h2 id="ag-talento">Talento</h2>
           {state.view.talent.length === 0 ? <p className="agency-empty">Aún no hay modelos con fotos archivadas.</p> : <ul className="agency-talent">
-            {state.view.talent.map((t) => <TalentCard key={t.id} talent={t} url={t.portraitPath ? state.urls[t.portraitPath] : undefined} />)}
+            {state.view.talent.map((t) => <TalentCard key={t.id} talent={t} url={t.coverPath ? state.urls[t.coverPath] : undefined} />)}
           </ul>}
         </section>
 

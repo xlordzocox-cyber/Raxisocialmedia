@@ -61,8 +61,8 @@ test('agency model: productions in progress exclude finished campaigns', () => {
 test('agency model: talent covers are public-only and newest first', () => {
   const a = overview();
   assert.deepEqual(a.talent, [
-    { id: 'raxi-vox', name: 'Raxi Vox', photos: 1, campaigns: 1, coverPath: null, portraitPath: null, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
-    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 3, campaigns: 1, coverPath: `${ws}/a1/original.jpg`, portraitPath: `${ws}/a1/original.jpg`, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
+    { id: 'raxi-vox', name: 'Raxi Vox', photos: 1, campaigns: 1, coverPath: null, identity: { status: 'UNKNOWN' } },
+    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 3, campaigns: 1, coverPath: `${ws}/a1/original.jpg`, identity: { status: 'UNKNOWN' } },
   ]);
 });
 
@@ -106,8 +106,8 @@ test('Agencia page: empty workspace says so instead of inventing content', async
 test('agency model: the talent roster is fixed, even when a model has no data yet', () => {
   const empty = buildAgency(buildPortfolio(ws, [], [], []), buildMedia(ws, [], [], []));
   assert.deepEqual(empty.talent, [
-    { id: 'raxi-vox', name: 'Raxi Vox', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
-    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 0, campaigns: 0, coverPath: null, portraitPath: null, portraitIsReference: false, identity: { status: 'UNKNOWN' } },
+    { id: 'raxi-vox', name: 'Raxi Vox', photos: 0, campaigns: 0, coverPath: null, identity: { status: 'UNKNOWN' } },
+    { id: 'vesper-corvus', name: 'Vesper Corvus', photos: 0, campaigns: 0, coverPath: null, identity: { status: 'UNKNOWN' } },
   ]);
 });
 
@@ -143,25 +143,25 @@ test('agency model: production stage tells review, ready-to-publish and publishi
   assert.equal(stage([pub, pub]), 'DONE');
 });
 
-test('agency model: portrait is the locked identity front reference, then the newest PUBLIC photo, never adult', () => {
+test('agency model: the card photo is the newest PUBLIC archive photo, never an identity reference; identity state is separate', () => {
   const all = [...assets, ref('r1', 'vesper-corvus'), ref('r2', 'raxi-vox', 'NSFW'), ref('r3', 'raxi-vox')];
   const versions = [idv('vesper-corvus', 2, 'LOCKED', ['r1']), idv('raxi-vox', 1, 'LOCKED', ['r2']), idv('raxi-vox', 2, 'DRAFT', ['r3'])];
   const a = buildAgency(buildPortfolio(ws, collections, items, all), buildMedia(ws, all, items, collections), { workspaceId: ws, versions, assets: all });
   const v = a.talent.find((t) => t.id === 'vesper-corvus')!;
   const r = a.talent.find((t) => t.id === 'raxi-vox')!;
-  assert.equal(v.portraitPath, `${ws}/references/vesper-corvus/r1.jpg`);
+  assert.equal(v.coverPath, `${ws}/a1/original.jpg`, 'locked front reference is not used: newest PUBLIC archive photo');
   assert.deepEqual(v.identity, { status: 'LOCKED', version: 2 });
-  assert.equal(r.portraitPath, null, 'adult reference and draft-only reference are not a portrait; no PUBLIC photo either');
+  assert.equal(r.coverPath, null, 'no PUBLIC archive photo: no image, whatever the references');
   assert.deepEqual(r.identity, { status: 'LOCKED', version: 1 });
   const none = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections)).talent.find((t) => t.id === 'vesper-corvus')!;
-  assert.equal(none.portraitPath, `${ws}/a1/original.jpg`, 'falls back to the newest PUBLIC archive photo');
+  assert.equal(none.coverPath, `${ws}/a1/original.jpg`);
   assert.deepEqual(none.identity, { status: 'UNKNOWN' }, 'identity not read: no claim');
   const empty = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections), { workspaceId: ws, versions: [], assets });
   assert.deepEqual(empty.talent.find((t) => t.id === 'vesper-corvus')!.identity, { status: 'NONE' });
   const broken = buildAgency(buildPortfolio(ws, collections, items, assets), buildMedia(ws, assets, items, collections), { workspaceId: ws, versions: [{ ...idv('vesper-corvus', 1, 'LOCKED', []), workspace_id: 'other' }], assets });
   const b = broken.talent.find((t) => t.id === 'vesper-corvus')!;
   assert.deepEqual(b.identity, { status: 'UNKNOWN' }, 'invalid identity rows: no claim');
-  assert.equal(b.portraitPath, `${ws}/a1/original.jpg`, 'portrait still falls back safely');
+  assert.equal(b.coverPath, `${ws}/a1/original.jpg`);
 });
 
 const textIn = (n: ReactTestRenderer['root'] | string): string => (typeof n === 'string' ? n : n.children.map((c) => textIn(c as ReactTestRenderer['root'] | string)).join(''));
@@ -196,7 +196,7 @@ test('Agencia page: talent cards show portrait and identity state, read-only', a
   const { client, calls } = fakeClient({ raxi_portfolio_collections: collections, raxi_portfolio_items: items, raxi_assets: all, raxi_identity_versions: [idv('vesper-corvus', 2, 'LOCKED', ['r1'])] });
   const r = await render(client);
   const card = r.root.findAll((n) => n.type === 'li' && String(n.props.className).includes('talent-card') && textIn(n).includes('Vesper'))[0];
-  assert.deepEqual(card.findAllByType('img').map((i) => i.props.src), [`https://signed.example/${ws}/references/vesper-corvus/r1.jpg`]);
+  assert.deepEqual(card.findAllByType('img').map((i) => i.props.src), [`https://signed.example/${ws}/a1/original.jpg`]);
   assert.match(textIn(card), /Identidad bloqueada · v2/);
   assert.ok(card.findAllByType('a').some((a) => a.props.href === '/talento/vesper-corvus' && textIn(a) === 'Abrir ficha'));
   const raxi = r.root.findAll((n) => n.type === 'li' && String(n.props.className).includes('talent-card') && textIn(n).includes('Raxi'))[0];

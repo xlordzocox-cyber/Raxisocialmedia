@@ -38,11 +38,9 @@ Que Luis pase de «Te toca» a la foto exacta con un clic y vuelva a la cola. Qu
 
 **UX-02 / VIS-05: tarjeta de talento reutilizable**
 - Componente nuevo `TalentCard`, usado en Agencia y en la lista de Talento. Muestra retrato, nombre, número de fotos y campañas, estado de identidad y «Abrir ficha».
-- Retrato, en este orden:
-  1. La referencia «Cara de frente» de nivel general incluida en la identidad bloqueada.
-  2. Si no la hay, la foto PUBLIC más reciente del archivo (la lógica que Agencia ya tiene).
-  3. Si no hay ninguna, el recuadro «Sin foto pública todavía».
-  - Nunca una referencia adulta ni una foto sin clasificar.
+- Foto de la tarjeta: la foto PUBLIC más reciente del archivo (la lógica que Agencia ya tiene). Si no hay ninguna, el recuadro «Sin foto pública todavía».
+  - Nunca una referencia de identidad, adulta ni sin clasificar. (Luis, 29/11: tras verlo en el preview, eligió la foto de archivo en lugar de la referencia de cara de frente.)
+- Si la identidad no se puede leer, la tarjeta no muestra estado de identidad.
 - Estado de identidad: «Identidad bloqueada · v{N}», «Borrador sin bloquear» o «Sin identidad».
 - La lista de Talento pasa a leer los datos con tu sesión (RLS, solo lectura). Mientras carga, muestra los nombres del roster.
 
@@ -57,7 +55,7 @@ Que Luis pase de «Te toca» a la foto exacta con un clic y vuelva a la cola. Qu
 - La Fototeca abre la campaña y la foto del enlace. Con ids ajenos o inexistentes, abre como hoy y muestra el aviso.
 - «Volver a Te toca» aparece solo con `desde=agencia`.
 - La miniatura aparece solo para fotos PUBLIC. Con una foto NSFW o sin clasificar, aparece el recuadro neutro.
-- El retrato sigue el orden indicado y nunca usa una referencia adulta.
+- La foto de la tarjeta es la PUBLIC más reciente del archivo y nunca una referencia.
 - «Ver las N restantes» muestra todas las tarjetas.
 - Suite completa, typecheck y build en verde. Capturas a 390 y 1366 px en el preview.
 

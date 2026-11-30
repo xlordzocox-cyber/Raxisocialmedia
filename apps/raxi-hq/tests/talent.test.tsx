@@ -242,7 +242,7 @@ test('Talento list: the whole roster as talent cards (portrait + identity), each
   assert.ok(hrefs.includes('/talento/raxi-vox') && hrefs.includes('/talento/vesper-corvus'), 'roster is listed while loading');
   await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
   assert.match(JSON.stringify(r.toJSON()), /Identidad bloqueada · v1/);
-  assert.ok(r.root.findAllByType('img').some((i) => i.props.src === 'https://signed.example/' + ws + '/references/raxi-vox/r1.jpg'));
+  assert.equal(r.root.findAllByType('img').length, 0, 'identity references are never the card photo');
 });
 
 test('Talento profile: shows each 360 angle, missing ones included, read with RLS only', async () => {
