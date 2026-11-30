@@ -18,6 +18,6 @@ export function writeCompactOffice(on: boolean): void {
 
 export function useCompactOffice(): [boolean, () => void] {
   const [compact, setCompact] = useState(readCompactOffice);
-  const toggle = () => setCompact((on) => { writeCompactOffice(!on); return !on; });
+  const toggle = () => { const next = !compact; writeCompactOffice(next); setCompact(next); };
   return [compact, toggle];
 }

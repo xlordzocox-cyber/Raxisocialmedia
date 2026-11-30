@@ -36,6 +36,8 @@ Hay una sola opción razonable dentro de lo que pide la auditoría: no quitar la
 - Un botón «Oficina compacta» en la barra de la oficina reduce su altura (unos 240 px en lugar de 376 px a 768 px de alto) para dar más espacio al área de trabajo.
 - Por defecto queda como hoy. Tu elección se recuerda en este navegador.
 - La oficina sigue montada. El zoom, el movimiento, la selección de agentes y «Seguir críticos» no cambian.
+- Decisión al construir: el botón solo aparece en pantallas anchas y altas (más de 850 px de ancho y 520 px de alto). En móvil y en ventanas bajas la oficina ya está en su tamaño mínimo útil.
+- Al cambiar de tamaño la vista se recentra, igual que hoy al cambiar el tamaño de la ventana (comportamiento de la escena, que no se toca en este bloque).
 
 ## Fuera de alcance
 - Iconos del menú inferior (UX-15, P2) y el contenido de Ideas y Campañas.

@@ -7,8 +7,9 @@
 .studio-page > .hq-command-shell { height: auto; flex: 1 1 auto; min-height: 0; }
 
 .hq-fixed-office, .hq-work-panel, .hq-module-rail { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); }
-.hq-office-caption { background: var(--panel); color: var(--ink); border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
-.hq-office-caption > span { color: var(--muted); font-size: var(--text-xs); }
+.hq-office-caption { flex-wrap: nowrap; background: var(--panel); color: var(--ink); border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+.hq-office-caption > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); }
+.hq-office-caption > strong { white-space: nowrap; }
 .hq-fixed-office .office { background: var(--bg); }
 .hq-fixed-office .office-toolbar, .hq-fixed-office .office-zone-nav { background: var(--panel); border-color: var(--border); color: var(--muted); }
 .hq-fixed-office .office-toolbar button, .hq-fixed-office .office-zone-nav button, .hq-fixed-office .office-roster-bridge button {
@@ -16,10 +17,16 @@
 .hq-fixed-office .office-zone-nav button[aria-pressed='true'] { background: var(--surface-2); border-color: var(--accent); color: var(--ink); }
 .hq-fixed-office .office-zone-nav button:focus-visible, .hq-module-rail button:focus-visible, .studio-office-controls button:focus-visible, .studio-event-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .studio-office-controls { display: flex; gap: var(--space-2); margin-inline-start: auto; }
-.studio-office-controls button { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font-size: var(--text-xs); white-space: nowrap; }
+.studio-office-controls button { min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font-size: var(--text-xs); white-space: nowrap; }
 .studio-office-controls button:hover, .studio-office-controls button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
-/* Optional shorter office: more room for the work area; the scene stays mounted and resizes with its host. */
-.hq-fixed-office.hq-fixed-office--compact { flex-basis: clamp(220px, 31dvh, 360px); }
+/* Optional shorter office: more room for the work area; the scene stays mounted and resizes with its host.
+   Only on wide, tall screens: on phones and short windows the office is already at its smallest useful size. */
+@media (min-width: 851px) and (min-height: 521px) {
+  .hq-fixed-office.hq-fixed-office--compact { flex-basis: clamp(220px, 31dvh, 360px); }
+}
+@media (max-width: 850px), (max-height: 520px) {
+  .studio-compact-toggle { display: none; }
+}
 .hq-fixed-office .office-zone-status { background: var(--panel); color: var(--muted); }
 
 .hq-work-heading { border-bottom: 1px solid var(--border); padding: var(--space-3) var(--space-4); }
