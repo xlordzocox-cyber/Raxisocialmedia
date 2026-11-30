@@ -1,3 +1,4 @@
+import { TileImage } from './TileImage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AgencyNav } from '../agency/AgencyNav';
 import { Link } from 'react-router-dom';
@@ -108,7 +109,7 @@ export function MultimediaPage({ client, ownerId, instagram }: { client: Supabas
         <h3 className="media-day">{g.day}</h3>
         <div className="foto-grid media-grid" role="list">
           {g.assets.map((a) => <button key={a.id} role="listitem" type="button" className={`foto-tile${hidden ? ' media-blur' : ''}`} aria-pressed={a.id === focus} aria-label={`Foto ${a.ariaFile ?? a.id}`} onClick={() => setFocus(a.id)}>
-            {urls[a.objectPath] ? <img src={urls[a.objectPath]} alt={a.ariaFile ?? 'Foto archivada'} loading="lazy" /> : <span className="foto-missing">Cargando…</span>}
+            <TileImage src={urls[a.objectPath]} alt={a.ariaFile ?? 'Foto archivada'} />
             {!a.campaigns.length && <span className="foto-badge">Sin campaña</span>}
           </button>)}
         </div>

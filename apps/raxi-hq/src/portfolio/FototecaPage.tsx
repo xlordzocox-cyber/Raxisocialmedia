@@ -1,3 +1,4 @@
+import { TileImage } from './TileImage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AgencyNav } from '../agency/AgencyNav';
 import { Link } from 'react-router-dom';
@@ -228,7 +229,7 @@ export function FototecaPage({ client, ownerId }: { client: SupabaseClient; owne
         {gridOrder(collection.items).map((it) => {
           const url = it.asset ? urls[it.asset.objectPath] : undefined;
           return <button key={it.id} role="listitem" type="button" className={`foto-tile s-${it.status.toLowerCase()} q-${it.qaStatus.toLowerCase()}`} aria-pressed={it.id === focus} onClick={() => setFocus(it.id)} aria-label={`Publicación ${it.position}: ${STATUS_LABEL[it.status]}`}>
-            {url ? <img src={url} alt={it.altText} loading="lazy" /> : <span className="foto-missing">{it.asset ? 'Cargando…' : 'Sin archivar'}</span>}
+            {it.asset ? <TileImage src={url} alt={it.altText} /> : <span className="foto-missing">Sin archivar</span>}
             <span className="foto-badge">#{it.position}</span>
             {it.qaStatus === 'NEEDS_FIX' && <span className="foto-flag">Corregir</span>}
             {it.decision === 'APPROVED' && it.status !== 'PUBLISHED' && <span className="foto-ok">✓</span>}

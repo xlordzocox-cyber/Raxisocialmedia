@@ -83,3 +83,8 @@
 .ig-link { overflow-wrap: anywhere; color: var(--accent); }
 .ig-variants h4 { margin: 8px 0 4px; font-size: 14px; }
 .ig-variants ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* VIS-01: a photo still downloading is never painted half way; a neutral placeholder covers the tile until it loads. */
+.tile-placeholder { position: absolute; inset: 0; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 12px; }
+.foto-tile img.is-loading { opacity: 0; }
+.foto-tile img { transition: opacity 160ms var(--ease); }
+@media (prefers-reduced-motion: reduce) { .foto-tile img { transition: none; } }
