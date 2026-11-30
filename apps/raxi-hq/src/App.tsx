@@ -87,6 +87,7 @@ export default function App({ ideaRepository = defaultIdeaRepository, campaignRe
       return {owner:scope.owner,workspace:scope.workspace,hq};
     });
   },[campusMode,realIdeas,user?.id]);
+  useEffect(()=>{ if(typeof document!=='undefined')document.title='Raxi HQ · Estudio en vivo'; },[]);
   useEffect(()=>{
     // Keep runtime snapshots only for the current confirmed REAL workspace.
     setRuntimeOffice(previous=>campusMode==='REAL'&&previous&&

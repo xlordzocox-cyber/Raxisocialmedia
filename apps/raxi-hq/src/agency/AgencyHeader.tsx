@@ -24,13 +24,25 @@ export function AgencyHeader({ section }: { section?: string }) {
   const listRef = useRef<HTMLUListElement | null>(null);
 
   useEffect(() => { if (typeof document !== 'undefined') document.title = `Raxi HQ · ${label}`; }, [label]);
+  // Widening the window past the breakpoint turns the list inline: a menu left open as a popover would float over the page.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const wide = window.matchMedia('(min-width: 721px)');
+    const onChange = () => { if (wide.matches) hide(); };
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, []);
 
   // Choosing a link (or Salir) in the open narrow menu closes it; on wide screens the list is never open as a popover.
-  const closeIfOpen = (event: MouseEvent<HTMLUListElement>) => {
-    const target = event.target as { closest?: (s: string) => unknown };
-    if (!target.closest?.('a,button')) return;
+  // The polyfill teaches matches() the :popover-open selector; the catch covers a browser with neither.
+  function hide() {
     const list = listRef.current as (HTMLUListElement & { hidePopover?: () => void }) | null;
-    try { if (list?.matches(':popover-open, .\\:popover-open')) list.hidePopover?.(); } catch { /* selector unsupported: nothing is open */ }
+    try { if (list?.matches(':popover-open')) list.hidePopover?.(); } catch { /* nothing can be open */ }
+  }
+  const closeIfOpen = (event: MouseEvent<HTMLUListElement>) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return; // opening in a new tab keeps this page as it is
+    const target = event.target as { closest?: (s: string) => unknown };
+    if (target.closest?.('a,button')) hide();
   };
 
   return <header className="agency-header-shared">

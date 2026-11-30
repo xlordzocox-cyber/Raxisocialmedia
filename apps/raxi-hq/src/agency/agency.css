@@ -56,7 +56,8 @@
   .agency-header-inner { padding: var(--space-3) var(--space-5); gap: var(--space-5); }
   .agency-header-section, .agency-menu-button { display: none; }
   .agency-header-nav { flex: 1; min-width: 0; }
-  .agency-menu, .agency-menu[popover] { position: static; display: flex; align-items: center; gap: var(--space-1) var(--space-5); inline-size: auto; max-block-size: none; margin: 0; padding: 0; overflow: visible; border: 0; background: transparent; box-shadow: none; font-size: var(--text-sm); }
+  /* !important: the popover polyfill hides [popover]:not(.\:popover-open) with a higher-specificity rule. */
+  .agency-menu, .agency-menu[popover] { position: static; display: flex !important; align-items: center; gap: var(--space-1) var(--space-5); inline-size: auto; max-block-size: none; margin: 0; padding: 0; overflow: visible; border: 0; background: transparent; box-shadow: none; font-size: var(--text-sm); }
   .agency-menu .agency-nav-link { padding: 0; border-radius: 0; border-bottom: 2px solid transparent; }
   .agency-menu .agency-nav-link[aria-current='page'] { background: transparent; box-shadow: none; border-bottom-color: var(--accent); }
   .agency-menu-settings { margin-inline-start: auto; }

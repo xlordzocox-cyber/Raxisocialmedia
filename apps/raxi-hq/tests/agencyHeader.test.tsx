@@ -90,3 +90,28 @@ test('header: every agency page uses AgencyHeader and none keeps an old header; 
   assert.doesNotMatch(readFileSync(join(process.cwd(), 'src/portfolio/MultimediaPage.tsx'), 'utf8'), />Raxi HQ <span>Multimedia/);
   assert.doesNotMatch(readFileSync(join(process.cwd(), 'index.html'), 'utf8'), /Campañas y Strategy/);
 });
+
+test('header: widening the window past the breakpoint closes a menu left open', async () => {
+  let fire: () => void = () => {};
+  const mq = { matches: false, addEventListener: (_: string, cb: () => void) => { fire = cb; }, removeEventListener() {} };
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { matchMedia: () => mq } });
+  try {
+    let hidden = 0;
+    await mount('/', { mock: (el) => (el.type === 'ul' ? { matches: () => true, hidePopover: () => { hidden += 1; } } : null) });
+    mq.matches = true;
+    await act(async () => { fire(); });
+    assert.equal(hidden, 1);
+  } finally { delete (globalThis as { window?: unknown }).window; }
+});
+
+test('header: a ctrl/cmd click (new tab) leaves the menu as it is', async () => {
+  let hidden = 0;
+  const r = await mount('/', { mock: (el) => (el.type === 'ul' ? { matches: () => true, hidePopover: () => { hidden += 1; } } : null) });
+  await act(async () => { r.root.findByType('ul').props.onClick({ ctrlKey: true, target: { closest: () => ({}) } }); });
+  assert.equal(hidden, 0);
+});
+
+test('header: in the inline layout the list beats the popover polyfill hiding rule', () => {
+  const css = readFileSync(join(process.cwd(), 'src/agency/agency.css'), 'utf8');
+  assert.match(css, /@media \(min-width: 721px\)[\s\S]*\.agency-menu, \.agency-menu\[popover\] \{[^}]*display: flex !important/);
+});
