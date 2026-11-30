@@ -22,7 +22,7 @@
 /* Optional shorter office: more room for the work area; the scene stays mounted and resizes with its host.
    Only on wide, tall screens: on phones and short windows the office is already at its smallest useful size. */
 @media (min-width: 851px) and (min-height: 521px) {
-  .hq-fixed-office.hq-fixed-office--compact { flex-basis: clamp(220px, 31dvh, 360px); }
+  .hq-fixed-office.hq-fixed-office--compact { flex-basis: clamp(280px, 39dvh, 420px); }
 }
 @media (max-width: 850px), (max-height: 520px) {
   .studio-compact-toggle { display: none; }

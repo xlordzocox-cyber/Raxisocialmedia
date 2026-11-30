@@ -33,7 +33,7 @@ Hay una sola opción razonable dentro de lo que pide la auditoría: no quitar la
 - En DEMO la lista sigue diciendo «DEMO · simulación».
 
 **4. Oficina compacta, opcional.**
-- Un botón «Oficina compacta» en la barra de la oficina reduce su altura (unos 240 px en lugar de 376 px a 768 px de alto) para dar más espacio al área de trabajo.
+- Un botón «Oficina compacta» en la barra de la oficina reduce su altura (unos 300 px en lugar de 376 px a 768 px de alto; Luis eligió 300 px tras verlo en el preview el 30/11/2026) para dar más espacio al área de trabajo.
 - Por defecto queda como hoy. Tu elección se recuerda en este navegador.
 - La oficina sigue montada. El zoom, el movimiento, la selección de agentes y «Seguir críticos» no cambian.
 - Decisión al construir: el botón solo aparece en pantallas anchas y altas (más de 850 px de ancho y 520 px de alto). En móvil y en ventanas bajas la oficina ya está en su tamaño mínimo útil.
